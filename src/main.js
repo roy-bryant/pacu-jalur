@@ -3,17 +3,21 @@ import { World, QUALITY } from './world/scene.js';
 import { Race, createRacer, PLAYER_STYLE, GHOST_STYLE } from './game/race.js';
 import { Panel } from './game/panels.js';
 import * as sound from './game/audio.js';
+import * as music from './game/music.js';
 import { getPacks, prepareQuestions } from './game/questions.js';
 import { Editor } from './ui/editor.js';
+import { recapPdf } from './export/pdf.js';
+import { recapXlsx } from './export/xlsx.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
 const LS_SET = 'pacuPerahu.setelan';
 
 /* ---------------- setelan ---------------- */
-const defaults = { count: 4, names: ['Pemain 1', 'Pemain 2', 'Pemain 3', 'Pemain 4'], pack: 'campuran', length: 500, quality: 'auto', sound: true, style: 'auto' };
+const defaults = { count: 4, names: ['Pemain 1', 'Pemain 2', 'Pemain 3', 'Pemain 4'], pack: 'campuran', length: 500, quality: 'auto', sound: true, style: 'auto', panel: 'sedang', cam: 'cinema', crowd: 'meriah', musicVol: 0.6, identity: { guru: '', sekolah: '', kelas: '', mapel: '' } };
 let settings = { ...defaults };
 try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(LS_SET) || '{}') }; } catch { /* abaikan */ }
+settings.identity = { ...defaults.identity, ...(settings.identity || {}) };
 if (settings.pack === 'saya') settings.pack = 'u:saya'; // paket lama "Soal Saya"
 const saveSettings = () => { try { localStorage.setItem(LS_SET, JSON.stringify(settings)); } catch { /* abaikan */ } };
 
@@ -30,6 +34,14 @@ let qualityName = guessQuality();
 // gaya cat air menyala bawaan, kecuali grafis Ringan (papan interaktif lama)
 const paintWanted = () => (settings.style === 'auto' ? qualityName !== 'low' : settings.style === 'paint');
 const world = new World(canvas, qualityName, { paint: paintWanted() });
+world.setBoomHandler(() => sound.firework());
+world.setCameraMode(settings.cam);
+sound.setCrowdStyle(settings.crowd);
+music.setVolume(settings.musicVol);
+function applySound() {
+  sound.setEnabled(settings.sound);
+  music.setEnabled(settings.sound);
+}
 
 function laneSetup() {
   const n = settings.count;
@@ -53,7 +65,7 @@ let idleRacers = [];
 rebuildWorld(true);
 
 /* ---------------- status permainan ---------------- */
-let phase = 'gate'; // gate | trailer | menu | intro | race | ending | podium
+let phase = 'gate'; // gate | trailer | menu | intro | race | ending | champion | podium
 let paused = false;
 let race = null;
 let panels = [];
@@ -64,6 +76,7 @@ const hud = $('#hud');
 const hudTrack = $('#hudTrack');
 const hudDist = $('#hudDist');
 const panelsEl = $('#panels');
+panelsEl.dataset.size = settings.panel;
 const endTimer = $('#endTimer');
 const countdownEl = $('#countdown');
 let marks = [];
@@ -177,7 +190,7 @@ $('#btnStart').addEventListener('click', startRace);
 
 function startRace() {
   sound.unlock();
-  sound.setEnabled(settings.sound);
+  applySound();
   sound.startCrowd();
   const questions = prepareQuestions(packs[settings.pack].list);
   if (questions.length < 4) { toast('Paket ini belum cukup soal (minimal 4). Tambahkan lewat Kelola soal.'); return; }
@@ -186,7 +199,9 @@ function startRace() {
   rebuildWorld(true);
   const racers = styles.map((st, i) => createRacer(st === GHOST_STYLE ? 'Perahu Bayangan' : settings.names[i] || `Pemain ${i + 1}`, st, st === GHOST_STYLE));
   race = new Race(racers, settings.length);
+  raceInfo = { paket: packs[settings.pack].name, lintasan: `${settings.length} m` };
 
+  buildTags(racers);
   panels.forEach((p) => p.destroy());
   panelsEl.innerHTML = '';
   const humans = racers.filter((r) => !r.isGhost);
@@ -217,6 +232,8 @@ function startRace() {
 
   $('#menu').hidden = true;
   $('#podium').hidden = true;
+  podiumTimers.forEach(clearTimeout);
+  champEl.hidden = true;
   hud.hidden = false;
   panelsEl.hidden = false;
   endTimer.hidden = true;
@@ -253,6 +270,7 @@ function runCountdown() {
 function updateHud() {
   const L = race.length;
   const ranks = race.liveRanks();
+  tagRanks = ranks;
   const leadX = race.leaderX;
   race.racers.forEach((r, i) => {
     marks[i].style.left = `${Math.min(100, (r.x / L) * 100)}%`;
@@ -279,44 +297,105 @@ function endRace() {
   setPhase('ending');
 }
 
+const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(1).padStart(4, '0')}`;
+const escHtml = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let raceInfo = { paket: '', lintasan: '' };
+
+/* ---------------- pengumuman juara ---------------- */
+const champEl = $('#champion');
+let champStep = 0;
+
+function showChampion() {
+  const winner = race.standings()[0];
+  // perahu bayangan menang: langsung ke hasil, tanpa pesta
+  if (!winner || winner.isGhost) { showPodium(); return; }
+  setPhase('champion');
+  hud.hidden = true;
+  panelsEl.hidden = true;
+  world.celebrate(race.racers.indexOf(winner));
+  world.setShot('champion');
+  $('#champName').textContent = winner.name;
+  $('#champStats').textContent = `${winner.finished ? fmtTime(winner.finishTime) : `${Math.round(winner.x)} m`} · ${winner.correct} benar · ${winner.points} poin`;
+  champEl.className = 'champion';
+  champEl.hidden = false;
+  champStep = 0;
+  requestAnimationFrame(() => champEl.classList.add('on'));
+  sound.crowdLevel(0.5);
+}
+
+function updateChampion() {
+  if (champStep === 0 && phaseT > 0.5) { champStep = 1; champEl.classList.add('s1'); sound.drumroll(1.6); }
+  if (champStep === 1 && phaseT > 2.15) { champStep = 2; champEl.classList.add('s2'); sound.fanfare(); sound.crowdLevel(1); }
+  if (champStep === 2 && phaseT > 8) showPodium();
+}
+
+function hideChampion() {
+  champEl.classList.remove('on');
+  setTimeout(() => { if (phase !== 'champion') { champEl.hidden = true; champEl.className = 'champion'; } }, 600);
+}
+$('#btnChampSkip').addEventListener('click', () => { if (phase === 'champion') showPodium(); });
+
+/* ---------------- podium ---------------- */
+const CROWN = '<svg class="crown" viewBox="0 0 70 50" aria-hidden="true"><path d="M5 44 2 12l17 14L35 3l16 23 17-14-3 32z" fill="#f2c14e" stroke="#2b2420" stroke-width="3" stroke-linejoin="round"/><circle cx="35" cy="30" r="5" fill="#e2553f" stroke="#2b2420" stroke-width="2.5"/></svg>';
+let podiumTimers = [];
+
 function showPodium() {
+  const fromChampion = phase === 'champion';
+  if (fromChampion) hideChampion();
   setPhase('podium');
   world.setShot('podium');
   hud.hidden = true;
   panelsEl.hidden = true;
   const order = race.standings();
-  const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const winner = order[0];
+  if (winner && !winner.isGhost && world.champ < 0) world.celebrate(race.racers.indexOf(winner));
+  const medal = ['Juara 1', 'Juara 2', 'Juara 3', 'Juara 4'];
+  $('#podiumTitle').textContent = winner && !winner.isGhost ? 'Para juara' : 'Hasil balapan';
   $('#podiumCards').innerHTML = order.slice(0, 4).map((r, i) => `
     <div class="pcard p${i + 1}" style="--c:${r.style.color}">
+      ${i === 0 && !r.isGhost ? CROWN : ''}
       <div class="pos">${i + 1}</div>
-      <div class="who">${esc(r.name)}</div>
+      <div class="who">${escHtml(r.name)}</div>
       <div class="pts">${r.isGhost ? 'Lawan latihan' : `${r.points} poin`}</div>
+      ${r.isGhost ? '' : `<span class="medal">${medal[i]}</span>`}
     </div>`).join('');
   recapRows = order.map((r, i) => {
     const total = r.correct + r.wrong;
+    const accNum = total ? Math.round((r.correct / total) * 100) : 0;
     return {
-      pos: i + 1, name: r.name, ghost: r.isGhost,
-      time: r.finished ? fmt(r.finishTime) : `– (${Math.round(r.x)} m)`,
+      pos: i + 1, name: r.name, ghost: r.isGhost, finished: r.finished,
+      time: r.finished ? fmtTime(r.finishTime) : `– (${Math.round(r.x)} m)`,
       correct: r.correct, wrong: r.wrong,
-      acc: total ? `${Math.round((r.correct / total) * 100)}%` : '–',
+      acc: total ? `${accNum}%` : '–', accNum: total ? accNum : '–',
       combo: r.maxCombo, points: r.points, color: r.style.color, symbol: r.style.symbol,
     };
   });
   $('#recapBody').innerHTML = recapRows.map((r) => `
-    <tr><td>${r.pos}</td><td><span class="chip" style="--c:${r.color};display:inline-grid;width:24px;height:24px;font-size:12px;vertical-align:middle;margin-right:8px">${r.symbol}</span>${esc(r.name)}</td>
+    <tr><td>${r.pos}</td><td><span class="chip" style="--c:${r.color};display:inline-grid;width:24px;height:24px;font-size:12px;vertical-align:middle;margin-right:8px">${r.symbol}</span>${escHtml(r.name)}</td>
     <td>${r.time}</td><td>${r.ghost ? '–' : r.correct}</td><td>${r.ghost ? '–' : r.wrong}</td><td>${r.ghost ? '–' : r.acc}</td><td>${r.ghost ? '–' : r.combo}</td><td>${r.ghost ? '–' : r.points}</td></tr>`).join('');
-  $('#podium').hidden = false;
-  const winner = order[0];
-  if (winner && !winner.isGhost) sound.finish(1);
+  const podium = $('#podium');
+  podium.classList.remove('done');
+  podium.hidden = false;
+
+  // kartu muncul dari urutan terakhir, juara 1 paling akhir
+  podiumTimers.forEach(clearTimeout);
+  podiumTimers = [];
+  const cards = [...podium.querySelectorAll('.pcard')];
+  const reveal = cards.slice(1).reverse();
+  reveal.forEach((c, k) => podiumTimers.push(setTimeout(() => { c.classList.add('show'); sound.reveal(k); }, 350 + k * 450)));
+  const tFirst = 350 + reveal.length * 450 + 350;
+  podiumTimers.push(setTimeout(() => {
+    if (cards[0]) cards[0].classList.add('show');
+    if (winner && !winner.isGhost) { sound.reveal(4); sound.cheer(2.5, 0.4); if (!fromChampion) sound.fanfare(); }
+  }, tFirst));
+  podiumTimers.push(setTimeout(() => podium.classList.add('done'), tFirst + 700));
 }
 let recapRows = [];
 
 function recapTable(sep) {
   const head = ['Peringkat', 'Nama', 'Waktu', 'Benar', 'Salah', 'Akurasi', 'Combo terbaik', 'Poin'];
   const rows = recapRows.filter((r) => !r.ghost).map((r) => [r.pos, r.name, r.time, r.correct, r.wrong, r.acc, r.combo, r.points]);
-  const cell = (v) => (sep === ',' && /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-  return [head, ...rows].map((row) => row.map(cell).join(sep)).join('\n');
+  return [head, ...rows].map((row) => row.join(sep)).join('\n');
 }
 
 async function copyText(text) {
@@ -334,27 +413,83 @@ async function copyText(text) {
 $('#btnCopyRecap').addEventListener('click', async () => {
   toast((await copyText(recapTable('\t'))) ? 'Rekap disalin. Tempel di Excel atau Google Sheets.' : 'Gagal menyalin rekap');
 });
-$('#btnCsv').addEventListener('click', () => {
-  const blob = new Blob(['﻿' + recapTable(',')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+
+/* ---------------- identitas & ekspor rekap ---------------- */
+const identityEl = $('#identity');
+const idFields = { guru: $('#idGuru'), sekolah: $('#idSekolah'), kelas: $('#idKelas'), mapel: $('#idMapel') };
+let pendingExport = null;
+
+const identityComplete = () => Object.values(settings.identity).every((v) => v.trim());
+function renderIdentity() {
+  const id = settings.identity;
+  const parts = [id.kelas, id.mapel, id.sekolah].filter((v) => v.trim());
+  $('#identitySum').textContent = parts.length ? parts.join(' · ') : 'Belum diisi';
+  $('#btnIdentity').classList.toggle('empty', !parts.length);
+}
+function openIdentity(exportKind = null) {
+  pendingExport = exportKind;
+  Object.entries(idFields).forEach(([k, el]) => { el.value = settings.identity[k]; });
+  $('#btnIdentitySave').textContent = exportKind ? `Simpan & unduh ${exportKind === 'pdf' ? 'PDF' : 'Excel'}` : 'Simpan';
+  $('#btnIdentitySkip').hidden = !exportKind;
+  identityEl.hidden = false;
+  const empty = Object.values(idFields).find((el) => !el.value.trim());
+  (empty || idFields.guru).focus();
+}
+function closeIdentity() { identityEl.hidden = true; pendingExport = null; }
+$('#identityForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  Object.entries(idFields).forEach(([k, el]) => { settings.identity[k] = el.value.trim(); });
+  saveSettings();
+  renderIdentity();
+  const kind = pendingExport;
+  closeIdentity();
+  if (kind) downloadRecap(kind);
+  else toast('Identitas rekap disimpan');
+});
+$('#btnIdentitySkip').addEventListener('click', () => { const kind = pendingExport; closeIdentity(); downloadRecap(kind); });
+identityEl.addEventListener('pointerdown', (e) => { if (e.target === identityEl) closeIdentity(); });
+$('#btnIdentity').addEventListener('click', () => openIdentity());
+renderIdentity();
+
+function downloadRecap(kind) {
+  const rows = recapRows.filter((r) => !r.ghost);
   const d = new Date();
-  a.download = `rekap-pacu-perahu-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.csv`;
+  const info = {
+    ...settings.identity,
+    tanggal: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
+    paket: raceInfo.paket,
+    lintasan: raceInfo.lintasan,
+    jumlahSoal: rows.reduce((n, r) => n + r.correct + r.wrong, 0),
+  };
+  const bytes = kind === 'pdf' ? recapPdf(info, rows) : recapXlsx(info, rows);
+  const type = kind === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const slug = [info.kelas, info.mapel].filter(Boolean).join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], { type }));
+  a.download = `rekap-pacu-perahu${slug ? `-${slug}` : ''}-${stamp}.${kind === 'pdf' ? 'pdf' : 'xlsx'}`;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-});
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(kind === 'pdf' ? 'Rekap PDF diunduh' : 'Rekap Excel diunduh');
+}
+const exportRecap = (kind) => (identityComplete() ? downloadRecap(kind) : openIdentity(kind));
+$('#btnPdf').addEventListener('click', () => exportRecap('pdf'));
+$('#btnXlsx').addEventListener('click', () => exportRecap('xlsx'));
 $('#btnAgain').addEventListener('click', startRace);
 $('#btnToMenu').addEventListener('click', toMenu);
 
 function toMenu(rebuild = true) {
+  buildTags([]);
   panels.forEach((p) => p.destroy());
   panels = [];
   race = null;
   paused = false;
   $('#sheet').hidden = true;
   $('#podium').hidden = true;
+  podiumTimers.forEach(clearTimeout);
+  champEl.hidden = true;
   hud.hidden = true;
   panelsEl.hidden = true;
   endTimer.hidden = true;
@@ -377,7 +512,7 @@ $('#btnResume').addEventListener('click', () => setPaused(false));
 $('#btnSound').addEventListener('click', () => {
   settings.sound = !settings.sound;
   saveSettings();
-  sound.setEnabled(settings.sound);
+  applySound();
   $('#btnSound').textContent = `Suara: ${settings.sound ? 'nyala' : 'mati'}`;
 });
 $('#btnEnd').addEventListener('click', () => {
@@ -387,6 +522,7 @@ $('#btnEnd').addEventListener('click', () => {
 });
 $('#btnExit').addEventListener('click', toMenu);
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('#howto').hidden) { $('#howto').hidden = true; return; }
   if (e.key === 'Escape' && (phase === 'race' || phase === 'intro')) setPaused(!paused);
 });
 
@@ -410,9 +546,80 @@ chkSound.checked = settings.sound;
 chkSound.addEventListener('change', () => {
   settings.sound = chkSound.checked;
   saveSettings();
-  sound.setEnabled(settings.sound);
+  applySound();
 });
-$('#btnSettings').addEventListener('click', () => { chkSound.checked = settings.sound; renderStyle(); settingsEl.hidden = false; });
+const CAM_LABEL = { cinema: 'sinematik', drone: 'drone' };
+function setCam(v) {
+  settings.cam = v;
+  saveSettings();
+  world.setCameraMode(v);
+  renderSegs();
+}
+function setPanelSize(v) {
+  settings.panel = v;
+  saveSettings();
+  panelsEl.dataset.size = v;
+  renderSegs();
+}
+function renderSegs() {
+  const mark = (seg, cur) => $(seg).querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === cur)));
+  mark('#segPanel', settings.panel);
+  mark('#segCam', settings.cam);
+  mark('#segCrowd', settings.crowd);
+  $('#btnCam2').textContent = `Kamera: ${CAM_LABEL[settings.cam]}`;
+  $('#btnPanelSize').textContent = `Panel siswa: ${settings.panel}`;
+}
+const segPick = (sel, fn) => $(sel).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) fn(b.dataset.v); });
+segPick('#segPanel', setPanelSize);
+segPick('#segCam', setCam);
+segPick('#segCrowd', (v) => { settings.crowd = v; saveSettings(); sound.setCrowdStyle(v); renderSegs(); sound.cheer(0.9, 0.2); });
+$('#btnCam').addEventListener('click', () => { setCam(settings.cam === 'drone' ? 'cinema' : 'drone'); toast(`Kamera ${CAM_LABEL[settings.cam]}`); });
+$('#btnCam2').addEventListener('click', () => setCam(settings.cam === 'drone' ? 'cinema' : 'drone'));
+const PANEL_ORDER = ['kecil', 'sedang', 'besar'];
+$('#btnPanelSize').addEventListener('click', () => setPanelSize(PANEL_ORDER[(PANEL_ORDER.indexOf(settings.panel) + 1) % 3]));
+renderSegs();
+
+// lagu latar
+const musicFile = $('#musicFile');
+const musicVol = $('#musicVol');
+let musicSlot = 'menu';
+function renderMusic() {
+  const names = music.trackNames();
+  document.querySelectorAll('.music-row').forEach((row) => {
+    const n = names[row.dataset.slot];
+    row.classList.toggle('has', !!n);
+    row.querySelector('.music-name').textContent = n || 'Tanpa lagu';
+    row.querySelector('.music-name').title = n || '';
+    row.querySelector('.music-pick').textContent = n ? 'Ganti' : 'Pilih';
+    row.querySelector('.music-clear').hidden = !n;
+  });
+}
+document.querySelectorAll('.music-row').forEach((row) => {
+  row.querySelector('.music-pick').addEventListener('click', () => { musicSlot = row.dataset.slot; musicFile.value = ''; musicFile.click(); });
+  row.querySelector('.music-clear').addEventListener('click', async () => { await music.clearTrack(row.dataset.slot); music.retry(); renderMusic(); });
+});
+musicFile.addEventListener('change', async () => {
+  const f = musicFile.files[0];
+  if (!f) return;
+  try {
+    const saved = await music.setTrack(musicSlot, f);
+    music.retry();
+    toast(saved ? `Lagu ${musicSlot === 'menu' ? 'menu' : 'balapan'}: ${f.name}` : 'Lagu diputar, tetapi tidak bisa disimpan di peramban ini');
+  } catch (err) { toast(err.message); }
+  renderMusic();
+});
+musicVol.value = String(Math.round(settings.musicVol * 100));
+musicVol.addEventListener('input', () => { settings.musicVol = Number(musicVol.value) / 100; music.setVolume(settings.musicVol); });
+musicVol.addEventListener('change', saveSettings);
+music.loadTracks().then(renderMusic);
+
+// cara bermain
+const howtoEl = $('#howto');
+$('#btnHelp').addEventListener('click', () => { howtoEl.hidden = false; $('#btnHowtoDone').focus(); });
+$('#btnHowtoDone').addEventListener('click', () => { howtoEl.hidden = true; });
+howtoEl.addEventListener('pointerdown', (e) => { if (e.target === howtoEl) howtoEl.hidden = true; });
+
+$('#btnSettings').addEventListener('click', () => { chkSound.checked = settings.sound; renderStyle(); renderSegs(); settingsEl.hidden = false; });
 $('#btnSettingsDone').addEventListener('click', () => { settingsEl.hidden = true; });
 settingsEl.addEventListener('pointerdown', (e) => { if (e.target === settingsEl) settingsEl.hidden = true; });
 renderStyle();
@@ -493,12 +700,59 @@ function endTrailer() {
 
 $('#btnGate').addEventListener('click', () => {
   sound.unlock();
-  sound.setEnabled(settings.sound);
+  applySound();
   sound.startCrowd();
   playTrailer();
 });
 $('#btnSkip').addEventListener('click', endTrailer);
 $('#btnTrailer').addEventListener('click', playTrailer);
+/* ---------------- label nama di atas perahu ---------------- */
+const tagsEl = $('#boatTags');
+let tags = [];
+let tagRanks = [];
+const tagPos = { x: 0, y: 0, d: 0 };
+function buildTags(racers) {
+  tagsEl.innerHTML = '';
+  tagRanks = [];
+  tags = racers.map((r) => {
+    const el = document.createElement('div');
+    el.className = 'boat-tag' + (r.isGhost ? ' ghost' : '');
+    el.style.setProperty('--c', r.style.color);
+    const chip = document.createElement('span');
+    chip.className = 'tag-chip';
+    chip.textContent = r.style.symbol;
+    const name = document.createElement('span');
+    name.textContent = r.isGhost ? 'Bayangan' : r.name;
+    const rank = document.createElement('span');
+    rank.className = 'tag-rank';
+    el.append(chip, name, rank);
+    tagsEl.append(el);
+    return { el, rank, lastRank: 0 };
+  });
+  tagsEl.hidden = !tags.length;
+}
+function placeTags() {
+  const show = tags.length && race && (phase === 'intro' || phase === 'race' || phase === 'ending');
+  tagsEl.hidden = !show;
+  if (!show) return;
+  const bottom = window.innerHeight - panelsEl.offsetHeight - 8;
+  const top = hud.getBoundingClientRect().bottom + 34;
+  tags.forEach((t, i) => {
+    const p = world.boatScreen(i, tagPos);
+    if (!p || p.y > bottom || p.y < top) { t.el.classList.add('off'); return; }
+    t.el.classList.remove('off');
+    const sc = Math.max(0.78, Math.min(1.1, 34 / p.d));
+    t.el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%) scale(${sc.toFixed(3)})`;
+    t.el.style.zIndex = String(1000 - Math.round(p.d));
+    const rk = tagRanks[i] || 0;
+    if (rk !== t.lastRank) {
+      t.lastRank = rk;
+      t.rank.textContent = rk ? `#${rk}` : '';
+      t.el.classList.toggle('lead', rk === 1 && race.racers.length > 1);
+    }
+  });
+}
+
 /* ---------------- loop utama ---------------- */
 let last = performance.now();
 let fpsAcc = 0;
@@ -518,6 +772,7 @@ function frame(now) {
 
   if (phase === 'intro' && !paused) runCountdown();
   if (phase === 'trailer') updateTrailer(dt);
+  if (phase === 'champion') updateChampion();
 
   if (race && (phase === 'race' || phase === 'ending') && !paused) {
     const done = race.step(dt);
@@ -533,11 +788,14 @@ function frame(now) {
       if (race.leaderX > race.length - 45) world.setShot('finish');
       sound.crowdLevel(Math.min(1, 0.3 + race.leaderX / race.length * 0.7));
       if (race.isOver()) endRace();
-    } else if (phaseT > 3) showPodium();
+    } else if (phaseT > 3) showChampion();
   }
 
   const racers = race ? race.racers : phase === 'trailer' ? trailerRacers : idleRacers;
   world.update(paused ? 0 : dt, racers, { viewTop });
+
+  placeTags();
+  music.play(phase === 'gate' ? null : ['intro', 'race', 'ending', 'champion'].includes(phase) ? 'race' : 'menu');
 
   if (first) { first = false; $('#loading').classList.add('done'); }
 

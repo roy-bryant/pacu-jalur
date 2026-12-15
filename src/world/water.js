@@ -42,9 +42,26 @@ const fragment = /* glsl */ `
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform float uRiverHalf;
+  uniform vec4 uBoats[MAX_BOATS]; // x, z, aktif, kemiringan (yaw diabaikan: perahu selalu lurus)
+  uniform float uBoatHalfLen;
+  uniform float uBoatHalfW;
   varying vec3 vWorld;
   varying vec3 vNormalW;
   #include <fog_pars_fragment>
+
+  // air tidak digambar di dalam tapak lambung, agar gelombang tidak terlihat menembus perahu
+  bool insideHull(vec2 p) {
+    for (int i = 0; i < MAX_BOATS; i++) {
+      vec4 b = uBoats[i];
+      if (b.z < 0.5) continue;
+      vec2 l = p - b.xy;
+      float t = l.x / (uBoatHalfLen * 2.0) + 0.5;
+      if (t <= 0.015 || t >= 0.985) continue;
+      float w = pow(sin(3.14159265 * t), 0.55) * uBoatHalfW * 0.94;
+      if (abs(l.y) < w) return true;
+    }
+    return false;
+  }
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float noise(vec2 p) {
@@ -54,6 +71,7 @@ const fragment = /* glsl */ `
   }
 
   void main() {
+    if (insideHull(vWorld.xz)) discard;
     // riak kecil untuk detail permukaan
     vec2 p = vWorld.xz;
     float n1 = noise(p * 0.55 + vec2(uTime * 0.35, uTime * 0.12));
@@ -83,13 +101,16 @@ const fragment = /* glsl */ `
   }
 `;
 
-export function createWater({ length, start, halfWidth, segX, segZ, sunDir }) {
+export const MAX_BOATS = 6;
+
+export function createWater({ length, start, halfWidth, segX, segZ, sunDir, boatHalfLen = 13, boatHalfW = 0.95 }) {
   const geo = new THREE.PlaneGeometry(length, halfWidth * 2 + 30, segX, segZ);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
     fog: true,
+    defines: { MAX_BOATS },
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
       {
@@ -101,6 +122,9 @@ export function createWater({ length, start, halfWidth, segX, segZ, sunDir }) {
         uSunDir: { value: sunDir.clone() },
         uSunColor: { value: new THREE.Color('#fff1cf') },
         uRiverHalf: { value: halfWidth },
+        uBoats: { value: Array.from({ length: MAX_BOATS }, () => new THREE.Vector4()) },
+        uBoatHalfLen: { value: boatHalfLen },
+        uBoatHalfW: { value: boatHalfW },
       },
     ]),
   });
@@ -110,6 +134,14 @@ export function createWater({ length, start, halfWidth, segX, segZ, sunDir }) {
   return {
     mesh,
     update(t) { mat.uniforms.uTime.value = t; },
+    /** posisi tengah tiap perahu: [{ x, z }] */
+    setBoats(list) {
+      const u = mat.uniforms.uBoats.value;
+      for (let i = 0; i < MAX_BOATS; i++) {
+        const b = list[i];
+        if (b) u[i].set(b.x, b.z, 1, 0); else u[i].set(0, 0, 0, 0);
+      }
+    },
   };
 }
 

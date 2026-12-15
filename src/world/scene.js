@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { createWater, createWake, waveHeight } from './water.js';
-import { Boat, RowerSystem, BOAT_LENGTH } from './boat.js';
+import { Boat, RowerSystem, BOAT_LENGTH, HALF_W } from './boat.js';
 import { createCrowd } from './crowd.js';
 import { createEnvironment, createSky } from './environment.js';
 import { PaintPass, toonify } from './painterly.js';
+import { Celebration } from './celebration.js';
 
 export const LANE_WIDTH = 10;
 const RIVER_HALF = 42;
@@ -73,6 +74,8 @@ export class World {
     this.camTargetLook = this.camLook.clone();
     this.shot = 'menu';
     this.shotT = 0;
+    this.camMode = 'cinema'; // 'cinema' (sudut siaran berganti-ganti) | 'drone' (mengikuti dari atas)
+    this.raceCut = null;
     this.time = 0;
     this.trackLength = 500;
     this.lanes = 4;
@@ -106,7 +109,7 @@ export class World {
     sun.position.copy(sunDir).multiplyScalar(200);
     scene.add(sun);
 
-    this.water = createWater({ length: trackLength + 600, start: -260, halfWidth: RIVER_HALF, segX: quality.water[0], segZ: quality.water[1], sunDir });
+    this.water = createWater({ length: trackLength + 600, start: -260, halfWidth: RIVER_HALF, segX: quality.water[0], segZ: quality.water[1], sunDir, boatHalfLen: BOAT_LENGTH / 2, boatHalfW: HALF_W });
     scene.add(this.water.mesh);
 
     const env = createEnvironment({ length: trackLength, riverHalf: RIVER_HALF, quality, sunDir });
@@ -130,7 +133,25 @@ export class World {
     this.splashes = new Splashes(quality.splash);
     scene.add(this.splashes.points);
     if (this.paintOn) toonify(scene);
+    // perayaan juara ditambahkan setelah toonify: kembang api & konfeti tetap cerah, tidak ikut berbayang
+    const lite = quality.name === 'low';
+    this.fx = new Celebration({ sparks: lite ? 700 : 1400, confetti: lite ? 120 : 260 });
+    this.fx.onBoom = this.onBoom || null;
+    this.champ = -1;
+    scene.add(this.fx.group);
   }
+
+  /** Mulai perayaan di perahu jalur ke-lane (atau -1 untuk berhenti). */
+  celebrate(lane) {
+    this.champ = lane;
+    if (!this.fx) return;
+    if (lane < 0) { this.fx.stop(); return; }
+    const b = this.boats[lane];
+    this.fx.start(b ? b.group.position.x : 0, this.laneZ(lane));
+  }
+
+  /** Panggilan balik saat kembang api meledak (untuk suara). */
+  setBoomHandler(fn) { this.onBoom = fn; if (this.fx) this.fx.onBoom = fn; }
 
   /** Nyalakan/matikan gaya cat air. Perlu build() ulang agar bahan ikut berganti. */
   setPaint(on) { this.paintOn = !!on; }
@@ -163,7 +184,43 @@ export class World {
   }
 
   setShot(name) {
-    if (this.shot !== name) { this.shot = name; this.shotT = 0; this.trailerSeg = -1; if (name === 'trailer') this.forceCut = true; }
+    if (this.shot !== name) {
+      this.shot = name; this.shotT = 0; this.trailerSeg = -1; this.raceCut = null;
+      if (name === 'trailer' || name === 'champion') this.forceCut = true;
+    }
+  }
+
+  /** Posisi layar (px) titik di atas perahu i untuk label nama; null bila di luar pandangan. */
+  boatScreen(i, out) {
+    const b = this.boats[i];
+    if (!b) return null;
+    const v = this._tagV || (this._tagV = new THREE.Vector3());
+    v.set(b.group.position.x + 2, b.group.position.y + 5.4, b.group.position.z);
+    v.project(this.camera);
+    if (v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.15 || Math.abs(v.y) > 1.15) return null;
+    out.x = (v.x * 0.5 + 0.5) * this.canvas.clientWidth;
+    out.y = (-v.y * 0.5 + 0.5) * this.canvas.clientHeight;
+    out.d = this.camera.position.distanceTo(b.group.position);
+    return out;
+  }
+
+  setCameraMode(mode) {
+    if (this.camMode === mode) return;
+    this.camMode = mode;
+    this.raceCut = null;
+    this.forceCut = true;
+  }
+
+  /** Jadwal sudut kamera balapan: sudut lebar bergantian dengan sudut dramatis acak. */
+  nextRaceCut() {
+    const prev = this.raceCut;
+    const start = this.shotT;
+    if (!prev) return { kind: 'wide', start, dur: 8 };
+    if (prev.kind !== 'wide') return { kind: 'wide', start, dur: 5.5 + Math.random() * 2 };
+    const pool = ['bow', 'side', 'chase', 'crane', 'rival', 'orbit', 'high', 'bank'].filter((k) => k !== this.lastSpecial && (k !== 'rival' || this.lanes > 1));
+    const kind = pool[Math.floor(Math.random() * pool.length)];
+    this.lastSpecial = kind;
+    return { kind, start, dur: kind === 'crane' || kind === 'orbit' ? 6 : 4.6 };
   }
 
   /**
@@ -180,6 +237,7 @@ export class World {
     let last = Infinity;
     let leadIdx = 0;
     let excite = 0.15;
+    const hullSpots = [];
     racers.forEach((r, i) => {
       const boat = this.boats[i];
       if (!boat) return;
@@ -188,7 +246,10 @@ export class World {
       boat.setLanePosition(bx, z);
       const speed = r.speed;
       const strokeRate = 0.55 + Math.min(speed, 14) * 0.11;
-      boat.update(dt, t, { speed, strokeRate, excite: r.excite, waveY: waveHeight(bx, z, t) });
+      const hb = waveHeight(bx + BOAT_LENGTH * 0.4, z, t);
+      const hs = waveHeight(bx - BOAT_LENGTH * 0.4, z, t);
+      boat.update(dt, t, { speed, strokeRate, excite: r.excite, waveY: Math.max(waveHeight(bx, z, t), (hb + hs) / 2), waveSlope: Math.atan2(hb - hs, BOAT_LENGTH * 0.8) });
+      hullSpots[i] = { x: bx, z };
       if (r.wobble) { boat.wobble(r.wobble); r.wobble = 0; }
 
       const wake = this.wakes[i];
@@ -211,8 +272,13 @@ export class World {
       if (r.x < last) last = r.x;
       excite = Math.max(excite, r.excite * 0.6);
     });
+    this.water.setBoats(hullSpots);
     this.rowers.update();
     this.splashes.update(dt);
+    if (this.fx) {
+      if (this.champ >= 0 && this.boats[this.champ]) this.fx.follow(this.boats[this.champ].group.position.x, this.laneZ(this.champ));
+      this.fx.update(dt, t);
+    }
 
     const nearFinish = lead > this.trackLength - 80 ? 0.6 : 0;
     this.crowd.update(t, lead - BOAT_LENGTH / 2, Math.min(1, 0.35 + excite + nearFinish));
@@ -252,23 +318,77 @@ export class World {
       case 'race': {
         const spread = lead - last;
         const focus = spread > 70 ? head(lead) - 26 : head((lead + last) / 2);
-        // kamera tetap di atas air (|z| < tepian) agar tidak terhalang tribun; makin renggang, makin tinggi
-        const dist = Math.min(32, 20 + laneSpan * 0.45);
-        P.set(focus - 16, 9 + Math.min(spread, 70) * 0.22 + laneSpan * 0.12, cz + dist);
-        T.set(focus + 8, -lowBias * 14, cz - 2);
-        // sesekali sudut dramatis
-        const cycle = this.shotT % 22;
-        if (cycle > 14 && cycle < 18.5) {
-          const z = this.laneZ(leadIdx);
-          P.set(head(lead) + 26, 3.2, z + 10);
-          T.set(head(lead) - 12, 1.2 - lowBias * 6, z - 2);
-        } else if (cycle > 18.5) {
-          P.set(head(lead) - 38, 12, Math.min(36, cz + laneSpan / 2 + 12));
-          T.set(head(lead) + 22, -lowBias * 12, cz);
+        if (this.camMode === 'drone') {
+          // drone: tinggi di atas rombongan, melayang pelan, selalu memperlihatkan semua jalur
+          const a = this.time * 0.07;
+          const h = 22 + Math.min(spread, 80) * 0.22 + laneSpan * 0.25;
+          P.set(focus - 26 + Math.sin(a) * 8, h, cz + 16 + Math.cos(a * 0.8) * 6);
+          T.set(focus + 10, -lowBias * 16, cz - 2);
+          break;
+        }
+        if (!this.raceCut || this.shotT - this.raceCut.start > this.raceCut.dur) {
+          if (this.raceCut) this.forceCut = true; // potongan pertama menyambung mulus dari intro
+          this.raceCut = this.nextRaceCut();
+        }
+        const u = Math.min(1, (this.shotT - this.raceCut.start) / this.raceCut.dur);
+        const H = head(lead);
+        const lz = this.laneZ(leadIdx);
+        const near = Math.min(RIVER_HALF - 6, laneSpan / 2 + 12);
+        switch (this.raceCut.kind) {
+          case 'bow': // dari depan haluan, rendah di atas air
+            P.set(H + 26 - u * 4, 3.2, lz + 10);
+            T.set(H - 12, 1.2 - lowBias * 6, lz - 2);
+            break;
+          case 'side': { // menyusuri sisi jalur setinggi air
+            const x = H - 8 + (u - 0.5) * 10;
+            P.set(x, 2.4, near);
+            T.set(x - 2, 1.4 - lowBias * 6, lz);
+            break;
+          }
+          case 'chase': // dari belakang buritan, menatap ke depan
+            P.set(H - BOAT_LENGTH - 12, 4.6, lz + 4);
+            T.set(H + 30, 1 - lowBias * 9, lz);
+            break;
+          case 'crane': // naik perlahan memperlihatkan seluruh rombongan
+            P.set(focus - 14, 5 + u * 24, near + 10 - u * 6);
+            T.set(focus + 14, -lowBias * 14, cz);
+            break;
+          case 'rival': { // dari seberang, memperlihatkan juara sementara dan pengejarnya
+            let second = lead;
+            racers.forEach((r) => { if (r.x < lead && (second === lead || r.x > second)) second = r.x; });
+            const mid = head((lead + second) / 2);
+            P.set(mid + 20, 5, -near);
+            T.set(mid - 6, 1.5 - lowBias * 8, Math.min(lz, cz) + 4);
+            break;
+          }
+          case 'orbit': { // berputar setengah lingkaran mengelilingi perahu terdepan
+            const a = -0.4 + u * 1.7;
+            P.set(H - 8 + Math.cos(a) * 20, 4.2 + u * 2, Math.max(-near, Math.min(near, lz + Math.sin(a) * 16)));
+            T.set(H - 8, 1.5 - lowBias * 6, lz);
+            break;
+          }
+          case 'high':
+            P.set(H - 38, 12, Math.min(36, cz + laneSpan / 2 + 12));
+            T.set(H + 22, -lowBias * 12, cz);
+            break;
+          case 'bank': // dari tepian di depan tribun
+            P.set(H + 40, 7, RIVER_HALF - 4);
+            T.set(H - 6, -lowBias * 10, cz - 4);
+            break;
+          default: { // lebar ala siaran
+            const dist = Math.min(32, 20 + laneSpan * 0.45);
+            P.set(focus - 16 + u * 4, 9 + Math.min(spread, 70) * 0.22 + laneSpan * 0.12, cz + dist);
+            T.set(focus + 8, -lowBias * 14, cz - 2);
+          }
         }
         break;
       }
       case 'finish': {
+        if (this.camMode === 'drone') {
+          P.set(L - 30, 34, cz + 20);
+          T.set(L + 4, -lowBias * 18, cz - 2);
+          break;
+        }
         P.set(L + 14, 7, Math.min(32, cz + laneSpan / 2 + 16));
         T.set(L - 26, -lowBias * 9, cz - 4);
         break;
@@ -301,18 +421,33 @@ export class World {
         }
         break;
       }
+      case 'champion': {
+        // juara: mulai rendah di samping haluan, berputar pelan lalu naik memperlihatkan kembang api
+        const i = Math.max(0, this.champ);
+        const r = racers[i];
+        const x = r ? head(r.x) : L;
+        const z = this.laneZ(i);
+        const k = Math.min(1, this.shotT / 7);
+        const e = k * k * (3 - 2 * k);
+        const a = 0.35 + e * 0.95;
+        const d = 17 - e * 2;
+        P.set(x + Math.cos(a) * d, 2.2 + e * 7, z + Math.sin(a) * d * 0.9);
+        T.set(x - 1, 2.6 + e * 9, z);
+        break;
+      }
       case 'podium': {
-        const a = this.shotT * 0.12;
-        const x = Math.min(lead, L + 40) - BOAT_LENGTH / 2;
-        P.set(x + Math.cos(a) * 34, 16, Math.sin(a) * 30);
-        T.set(x, 0, 0);
+        const a = this.shotT * 0.08;
+        const i = Math.max(0, this.champ);
+        const x = (racers[i] ? head(racers[i].x) : Math.min(lead, L + 40) - BOAT_LENGTH / 2);
+        P.set(x - 30 + Math.sin(a) * 12, 7, 30 + Math.cos(a) * 4);
+        T.set(x + 18, 19, -34);
         break;
       }
       default: break;
     }
-    const cut = this.forceCut || this.shot === 'race' && (this.shotT % 22 < dt * 2 || Math.abs((this.shotT % 22) - 14) < dt || Math.abs((this.shotT % 22) - 18.5) < dt);
+    const cut = this.forceCut;
     this.forceCut = false;
-    const k = cut || this.shot === 'trailer' ? 1 : 1 - Math.exp(-dt * (this.shot === 'intro' ? 6 : 2.4));
+    const k = cut || this.shot === 'trailer' ? 1 : 1 - Math.exp(-dt * (this.shot === 'intro' ? 6 : this.shot === 'champion' ? 5 : this.camMode === 'drone' && (this.shot === 'race' || this.shot === 'finish') ? 1.3 : this.raceCut && this.raceCut.kind !== 'wide' ? 4 : 2.4));
     this.camPos.lerp(P, k);
     this.camLook.lerp(T, k);
     this.camera.position.copy(this.camPos);

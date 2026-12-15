@@ -83,9 +83,29 @@ Ada dua cara.
 3. Pilih paket soal: paket bawaan (Campuran, Budaya Pacu Jalur, Matematika SD Kelas 4–6, Latihan TKA Matematika SD Kelas 6) atau paket buatan sendiri.
 4. Tekan tombol layar penuh di pojok kanan atas, lalu **Mulai balapan**.
 5. Setelah juara pertama finis, pemain lain diberi waktu 20 detik.
-6. Di layar hasil, **Salin rekap** untuk ditempel ke Excel atau Google Sheets, atau **Unduh CSV**.
+6. Juara diumumkan dengan kembang api, konfeti, dan fanfare. Tombol **Lewati** langsung membuka layar hasil.
+7. Di layar hasil, pilih **Unduh PDF** atau **Unduh Excel** untuk rekap nilai, atau **Salin rekap** untuk ditempel ke Google Sheets.
 
-Tombol ⚙ di pojok kanan atas berisi panjang lintasan, kualitas grafis, gaya gambar (Cat air atau Polos), dan suara. Tombol ▶ memutar ulang trailer.
+### Identitas rekap
+
+Tombol **Identitas rekap** di bawah **Mulai balapan** berisi Guru, Sekolah, Kelas, dan Mata pelajaran. Isi sekali sebelum bermain. Data ini dicetak di kepala rekap PDF dan Excel, dan tersimpan di peramban perangkat tersebut. Jika belum lengkap saat mengunduh, formulirnya muncul lebih dulu.
+
+Rekap berisi peringkat, nama, waktu, jumlah benar dan salah, akurasi, combo terbaik, dan poin. PDF juga memuat tempat tanda tangan guru.
+
+Tombol **?** di pojok kanan atas membuka petunjuk singkat cara bermain untuk ditunjukkan ke siswa. Tombol ▶ memutar ulang trailer.
+
+### Pengaturan (tombol ⚙)
+
+- **Panjang lintasan** dan **Grafis**.
+- **Ukuran panel siswa**: Kecil (pemandangan lebih luas), Sedang, atau Besar (tombol jawaban lebih lebar, cocok untuk papan sentuh).
+- **Kamera balapan**: Sinematik berganti sudut ala siaran langsung (dari haluan, menyusuri sisi, dari belakang, berputar, dari tepian). Drone mengikuti rombongan dari atas sehingga semua jalur terlihat.
+- **Gaya gambar**: Cat air atau Polos.
+- **Suara** dan **Suara penonton**: Meriah (tepuk tangan, siulan, sorak, gendang), Gendang (irama gendang menonjol), atau Tenang.
+- **Lagu latar dari perangkat**: pilih berkas lagu (MP3, M4A, OGG, atau WAV, maksimal 25 MB) untuk menu dan untuk balapan. Lagu tersimpan di peramban perangkat itu saja, jadi perlu dipilih lagi di komputer lain. Volume lagu diatur di bawahnya.
+
+Saat balapan, tombol kamera di kanan atas mengganti Sinematik dan Drone. Tombol titik tiga membuka jeda; di sana guru juga bisa mengganti kamera dan ukuran panel tanpa keluar dari balapan.
+
+Nama dan peringkat setiap pemain tampil di atas perahunya selama balapan.
 
 ### Membuat dan mengubah soal
 

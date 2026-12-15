@@ -21,10 +21,15 @@
         <div class="hud-track-finish" aria-hidden="true"></div>
       </div>
       <div class="hud-dist" id="hudDist">0 m</div>
+      <button class="icon-btn" id="btnCam" type="button" aria-label="Ganti kamera" title="Ganti kamera: sinematik / drone">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.6-2.2h6.8L17 7.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1zm8 9.3a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0-2a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>
+      </button>
       <button class="icon-btn" id="btnMenu" type="button" aria-label="Menu guru">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
       </button>
     </header>
+
+    <div class="boat-tags" id="boatTags" aria-hidden="true" hidden></div>
 
     <div class="end-timer" id="endTimer" hidden></div>
 
@@ -58,6 +63,9 @@
     <!-- Menu guru -->
     <section class="screen menu" id="menu" hidden aria-labelledby="menuTitle">
       <div class="menu-tools">
+        <button class="icon-btn" id="btnHelp" type="button" aria-label="Cara bermain" title="Cara bermain">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm0 13.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM12 5.6c-2.1 0-3.7 1.3-3.9 3.3h2.3c.1-.8.7-1.3 1.6-1.3s1.5.5 1.5 1.2c0 .6-.3 1-1.2 1.6-1.1.7-1.6 1.4-1.6 2.7v.6h2.2v-.4c0-.7.3-1 1.2-1.6 1.1-.7 1.7-1.5 1.7-2.9 0-1.9-1.6-3.2-3.8-3.2z"/></svg>
+        </button>
         <button class="icon-btn" id="btnTrailer" type="button" aria-label="Putar trailer" title="Putar trailer">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
         </button>
@@ -85,12 +93,16 @@
           </div>
         </div>
         <button class="btn primary big" id="btnStart" type="button">Mulai balapan</button>
+        <button class="identity-chip" id="btnIdentity" type="button">
+          <span class="identity-label">Identitas rekap</span>
+          <span class="identity-sum" id="identitySum">Belum diisi</span>
+        </button>
       </div>
     </section>
 
     <!-- Pengaturan -->
     <div class="sheet-backdrop" id="settings" hidden>
-      <div class="sheet paper" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+      <div class="sheet paper settings-sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
         <h2 id="setTitle" class="brush">Pengaturan</h2>
         <label class="field">
           <span class="field-label">Panjang lintasan</span>
@@ -110,6 +122,21 @@
           </select>
         </label>
         <div class="field">
+          <span class="field-label" id="lblPanel">Ukuran panel siswa</span>
+          <div class="seg seg-3" role="radiogroup" aria-labelledby="lblPanel" id="segPanel">
+            <button type="button" role="radio" data-v="kecil">Kecil</button>
+            <button type="button" role="radio" data-v="sedang">Sedang</button>
+            <button type="button" role="radio" data-v="besar">Besar</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label" id="lblCam">Kamera balapan</span>
+          <div class="seg seg-2" role="radiogroup" aria-labelledby="lblCam" id="segCam">
+            <button type="button" role="radio" data-v="cinema">Sinematik</button>
+            <button type="button" role="radio" data-v="drone">Drone</button>
+          </div>
+        </div>
+        <div class="field">
           <span class="field-label" id="lblStyle">Gaya gambar</span>
           <div class="seg seg-2" role="radiogroup" aria-labelledby="lblStyle" id="segStyle">
             <button type="button" role="radio" data-style="paint">Cat air</button>
@@ -121,9 +148,82 @@
           <span class="switch-ui" aria-hidden="true"></span>
           <span>Suara</span>
         </label>
+        <div class="field">
+          <span class="field-label" id="lblCrowd">Suara penonton</span>
+          <div class="seg seg-3" role="radiogroup" aria-labelledby="lblCrowd" id="segCrowd">
+            <button type="button" role="radio" data-v="meriah">Meriah</button>
+            <button type="button" role="radio" data-v="gendang">Gendang</button>
+            <button type="button" role="radio" data-v="tenang">Tenang</button>
+          </div>
+        </div>
+        <div class="field music">
+          <span class="field-label">Lagu latar dari perangkat</span>
+          <div class="music-row" data-slot="menu">
+            <span class="music-slot">Menu</span>
+            <span class="music-name">Tanpa lagu</span>
+            <button class="btn small ghost music-pick" type="button">Pilih</button>
+            <button class="btn small ghost music-clear" type="button" hidden>Hapus</button>
+          </div>
+          <div class="music-row" data-slot="race">
+            <span class="music-slot">Balapan</span>
+            <span class="music-name">Tanpa lagu</span>
+            <button class="btn small ghost music-pick" type="button">Pilih</button>
+            <button class="btn small ghost music-clear" type="button" hidden>Hapus</button>
+          </div>
+          <label class="music-vol"><span>Volume lagu</span><input type="range" id="musicVol" min="0" max="100" step="5" /></label>
+          <input type="file" id="musicFile" accept="audio/*" hidden />
+        </div>
         <button class="btn primary" id="btnSettingsDone" type="button">Selesai</button>
       </div>
     </div>
+
+    <!-- Cara bermain -->
+    <div class="sheet-backdrop" id="howto" hidden>
+      <div class="sheet paper howto-sheet" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+        <h2 id="howTitle" class="brush">Cara bermain</h2>
+        <ol class="howto-steps">
+          <li><b>Pilih pemain.</b> 1 sampai 4 siswa, satu panel per siswa di bawah layar. Main sendiri? Kamu melawan Perahu Bayangan.</li>
+          <li><b>Pilih paket soal,</b> lalu tekan <b>Mulai balapan</b>. Soal sendiri bisa dibuat di <b>Kelola soal</b>.</li>
+          <li><b>Jawab benar, perahu melesat.</b> Jawaban benar beruntun membuat combo dan poin lebih besar. Menjawab cepat (di bawah 4 detik) dapat bonus.</li>
+          <li><b>Jawab salah, perahu oleng</b> sebentar dan combo kembali ke nol. Baca soal dengan teliti.</li>
+          <li><b>Perahu pertama di garis finis menang.</b> Setelah juara pertama finis, yang lain punya 20 detik untuk menyusul.</li>
+          <li><b>Guru:</b> tombol titik tiga di kanan atas untuk jeda, ganti kamera, atur ukuran panel, atau mengakhiri balapan. Hasil bisa diunduh sebagai PDF atau Excel.</li>
+        </ol>
+        <button class="btn primary" id="btnHowtoDone" type="button">Mengerti</button>
+      </div>
+    </div>
+
+    <!-- Identitas kelas untuk rekap PDF/Excel -->
+    <div class="sheet-backdrop" id="identity" hidden>
+      <form class="sheet paper identity-sheet" id="identityForm" role="dialog" aria-modal="true" aria-labelledby="idTitle">
+        <h2 id="idTitle" class="brush">Identitas rekap</h2>
+        <p class="sheet-note">Muncul di kepala rekap PDF dan Excel. Tersimpan di perangkat ini.</p>
+        <label class="field"><span class="field-label">Guru</span><input type="text" id="idGuru" maxlength="60" autocomplete="name" placeholder="Nama guru" /></label>
+        <label class="field"><span class="field-label">Sekolah</span><input type="text" id="idSekolah" maxlength="70" placeholder="Nama sekolah" /></label>
+        <div class="id-row">
+          <label class="field"><span class="field-label">Kelas</span><input type="text" id="idKelas" maxlength="30" placeholder="Kelas 5" /></label>
+          <label class="field"><span class="field-label">Mata pelajaran</span><input type="text" id="idMapel" maxlength="40" placeholder="Matematika" /></label>
+        </div>
+        <button class="btn primary" id="btnIdentitySave" type="submit">Simpan</button>
+        <button class="btn ghost" id="btnIdentitySkip" type="button" hidden>Unduh tanpa melengkapi</button>
+      </form>
+    </div>
+
+    <!-- Pengumuman juara -->
+    <section class="champion" id="champion" hidden aria-live="assertive">
+      <div class="letterbox top" aria-hidden="true"></div>
+      <div class="letterbox bottom" aria-hidden="true"></div>
+      <div class="champ-stage" id="champStage">
+        <span class="champ-kicker" id="champKicker">Dan juaranya adalah…</span>
+        <div class="champ-name-wrap">
+          <span class="splash" id="champSplash" aria-hidden="true"></span>
+          <span class="brush-title champ-name" id="champName"></span>
+        </div>
+        <span class="champ-ribbon" id="champRibbon">Juara 1</span>
+        <span class="champ-stats" id="champStats"></span>
+      </div>
+      <button class="btn ghost trailer-skip" id="btnChampSkip" type="button">Lewati</button>
+    </section>
 
     <!-- Menu saat balapan -->
     <div class="sheet-backdrop" id="sheet" hidden>
@@ -131,6 +231,8 @@
         <h2 id="sheetTitle" class="brush">Balapan dijeda</h2>
         <button class="btn primary" id="btnResume" type="button">Lanjutkan</button>
         <button class="btn ghost" id="btnSound" type="button">Suara: nyala</button>
+        <button class="btn ghost" id="btnCam2" type="button">Kamera: sinematik</button>
+        <button class="btn ghost" id="btnPanelSize" type="button">Panel siswa: sedang</button>
         <button class="btn ghost" id="btnFull2" type="button">Layar penuh</button>
         <button class="btn ghost" id="btnEnd" type="button">Akhiri balapan sekarang</button>
         <button class="btn ghost danger" id="btnExit" type="button">Kembali ke menu</button>
@@ -142,7 +244,7 @@
 
     <!-- Hasil -->
     <section class="screen podium" id="podium" hidden aria-labelledby="podiumTitle">
-      <h2 id="podiumTitle" class="brush">Hasil balapan</h2>
+      <h2 id="podiumTitle" class="brush">Para juara</h2>
       <div class="podium-cards" id="podiumCards"></div>
       <div class="table-wrap paper">
         <table class="recap">
@@ -151,8 +253,9 @@
         </table>
       </div>
       <div class="menu-actions">
+        <button class="btn ghost" id="btnPdf" type="button">Unduh PDF</button>
+        <button class="btn ghost" id="btnXlsx" type="button">Unduh Excel</button>
         <button class="btn ghost" id="btnCopyRecap" type="button">Salin rekap</button>
-        <button class="btn ghost" id="btnCsv" type="button">Unduh CSV</button>
         <button class="btn ghost" id="btnToMenu" type="button">Menu</button>
         <button class="btn primary big" id="btnAgain" type="button">Main lagi</button>
       </div>

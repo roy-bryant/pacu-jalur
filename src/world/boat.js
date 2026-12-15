@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // motif pucuk rebung warna tim, pendayung dua baris, penari di haluan, pemberi irama di buritan.
 
 export const BOAT_LENGTH = 26;
-const HALF_W = 0.95;
+export const HALF_W = 0.95;
 
 function widthAt(t) { return Math.pow(Math.sin(Math.PI * Math.min(Math.max(t, 0), 1)), 0.55); }
 function sheerAt(t) {
@@ -245,12 +245,14 @@ export class Boat {
   /**
    * speed: m/s, strokeRate: kayuhan per detik, wobble: hentakan oleng sekali waktu.
    */
-  update(dt, t, { speed, strokeRate, excite, waveY }) {
+  update(dt, t, { speed, strokeRate, excite, waveY, waveSlope = 0 }) {
     this.stroke += dt * strokeRate * Math.PI * 2;
     // apung + angguk sesuai kayuhan
     const surge = Math.sin(this.stroke) * 0.04 * Math.min(1, speed / 6);
-    this.group.position.y = waveY + 0.02 + surge;
-    this.pitch += ((Math.sin(this.stroke) * 0.006 * Math.min(1, speed / 6)) - this.pitch) * Math.min(1, dt * 6);
+    this.group.position.y = waveY + 0.06 + surge;
+    // angguk mengikuti kemiringan gelombang antara haluan dan buritan, ditambah hentakan kayuhan
+    const target = waveSlope + Math.sin(this.stroke) * 0.006 * Math.min(1, speed / 6);
+    this.pitch += (target - this.pitch) * Math.min(1, dt * 4);
     // oleng: pegas teredam
     this.rollV += (-this.roll * 28 - this.rollV * 3.2) * dt;
     this.roll += this.rollV * dt;
