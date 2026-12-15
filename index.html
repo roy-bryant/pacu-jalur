@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f3ead8" />
+  <meta name="description" content="Pacu Perahu: kuis balap perahu 3D untuk papan interaktif. Satu sampai empat siswa menjawab soal serentak di panel masing-masing." />
+  <title>Pacu Perahu — Kuis Balap Papan Interaktif</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+</head>
+<body>
+  <div id="app" class="is-menu">
+    <canvas id="scene" aria-label="Lintasan balap perahu tiga dimensi"></canvas>
+
+    <!-- Bilah atas saat balapan -->
+    <header class="hud paper" id="hud" hidden>
+      <div class="hud-brand brush">Pacu Perahu</div>
+      <div class="hud-track" id="hudTrack" aria-label="Posisi perahu di lintasan">
+        <div class="hud-track-line"></div>
+        <div class="hud-track-finish" aria-hidden="true"></div>
+      </div>
+      <div class="hud-dist" id="hudDist">0 m</div>
+      <button class="icon-btn" id="btnMenu" type="button" aria-label="Menu guru">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+      </button>
+    </header>
+
+    <div class="end-timer" id="endTimer" hidden></div>
+
+    <!-- Panel pemain di bagian bawah -->
+    <section class="panels" id="panels" aria-label="Panel soal pemain" hidden></section>
+
+    <!-- Hitung mundur -->
+    <div class="countdown" id="countdown" aria-live="assertive" hidden></div>
+
+    <!-- Gerbang pembuka: satu ketukan membuka suara lalu memutar trailer -->
+    <section class="screen gate" id="gate" aria-label="Layar pembuka">
+      <button class="gate-btn" id="btnGate" type="button">
+        <span class="brush-title gate-title">Pacu Perahu</span>
+        <span class="gate-tap">Ketuk untuk mulai</span>
+      </button>
+    </section>
+
+    <!-- Trailer -->
+    <section class="trailer" id="trailer" hidden aria-label="Trailer">
+      <div class="letterbox top" aria-hidden="true"></div>
+      <div class="letterbox bottom" aria-hidden="true"></div>
+      <p class="trailer-card" id="trailerCard" aria-live="polite"></p>
+      <div class="trailer-title" id="trailerTitle" aria-hidden="true">
+        <span class="splash"></span>
+        <span class="brush-title">Pacu Perahu</span>
+        <span class="trailer-sub">Jawab benar, dayung makin kencang</span>
+      </div>
+      <button class="btn ghost trailer-skip" id="btnSkip" type="button">Lewati</button>
+    </section>
+
+    <!-- Menu guru -->
+    <section class="screen menu" id="menu" hidden aria-labelledby="menuTitle">
+      <div class="menu-tools">
+        <button class="icon-btn" id="btnTrailer" type="button" aria-label="Putar trailer" title="Putar trailer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnSettings" type="button" aria-label="Pengaturan" title="Pengaturan">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1c.5.4 1.1.8 1.7 1l.4 2.5h4l.4-2.5c.6-.2 1.2-.6 1.7-1l2.4 1 2-3.4zM12 15.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnFull" type="button" aria-label="Layar penuh" title="Layar penuh">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3zm11-5h5v5h-2V6h-3zM6 15v3h3v2H4v-5zm12 0h2v5h-5v-2h3z"/></svg>
+        </button>
+      </div>
+
+      <h1 id="menuTitle" class="brush-title menu-title"><span class="splash" aria-hidden="true"></span>Pacu Perahu</h1>
+
+      <div class="menu-card paper">
+        <div class="field">
+          <span class="field-label" id="lblCount">Pemain</span>
+          <div class="seg" role="radiogroup" aria-labelledby="lblCount" id="segCount"></div>
+        </div>
+        <div class="names" id="names" aria-label="Nama pemain"></div>
+        <div class="field">
+          <label class="field-label" for="selPack">Paket soal</label>
+          <div class="pack-row">
+            <select id="selPack"></select>
+            <button class="btn ghost" id="btnEditor" type="button">Kelola soal</button>
+          </div>
+        </div>
+        <button class="btn primary big" id="btnStart" type="button">Mulai balapan</button>
+      </div>
+    </section>
+
+    <!-- Pengaturan -->
+    <div class="sheet-backdrop" id="settings" hidden>
+      <div class="sheet paper" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+        <h2 id="setTitle" class="brush">Pengaturan</h2>
+        <label class="field">
+          <span class="field-label">Panjang lintasan</span>
+          <select id="selLength">
+            <option value="300">Pendek · 300 m</option>
+            <option value="500">Sedang · 500 m</option>
+            <option value="800">Panjang · 800 m</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Grafis</span>
+          <select id="selQuality">
+            <option value="auto">Otomatis</option>
+            <option value="high">Tinggi</option>
+            <option value="medium">Sedang</option>
+            <option value="low">Ringan</option>
+          </select>
+        </label>
+        <div class="field">
+          <span class="field-label" id="lblStyle">Gaya gambar</span>
+          <div class="seg seg-2" role="radiogroup" aria-labelledby="lblStyle" id="segStyle">
+            <button type="button" role="radio" data-style="paint">Cat air</button>
+            <button type="button" role="radio" data-style="plain">Polos</button>
+          </div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="chkSound" />
+          <span class="switch-ui" aria-hidden="true"></span>
+          <span>Suara</span>
+        </label>
+        <button class="btn primary" id="btnSettingsDone" type="button">Selesai</button>
+      </div>
+    </div>
+
+    <!-- Menu saat balapan -->
+    <div class="sheet-backdrop" id="sheet" hidden>
+      <div class="sheet paper" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+        <h2 id="sheetTitle" class="brush">Balapan dijeda</h2>
+        <button class="btn primary" id="btnResume" type="button">Lanjutkan</button>
+        <button class="btn ghost" id="btnSound" type="button">Suara: nyala</button>
+        <button class="btn ghost" id="btnFull2" type="button">Layar penuh</button>
+        <button class="btn ghost" id="btnEnd" type="button">Akhiri balapan sekarang</button>
+        <button class="btn ghost danger" id="btnExit" type="button">Kembali ke menu</button>
+      </div>
+    </div>
+
+    <!-- Kelola soal (diisi oleh src/ui/editor.js) -->
+    <div class="modal-backdrop" id="editor" hidden></div>
+
+    <!-- Hasil -->
+    <section class="screen podium" id="podium" hidden aria-labelledby="podiumTitle">
+      <h2 id="podiumTitle" class="brush">Hasil balapan</h2>
+      <div class="podium-cards" id="podiumCards"></div>
+      <div class="table-wrap paper">
+        <table class="recap">
+          <thead><tr><th>#</th><th>Pemain</th><th>Waktu</th><th>Benar</th><th>Salah</th><th>Akurasi</th><th>Combo</th><th>Poin</th></tr></thead>
+          <tbody id="recapBody"></tbody>
+        </table>
+      </div>
+      <div class="menu-actions">
+        <button class="btn ghost" id="btnCopyRecap" type="button">Salin rekap</button>
+        <button class="btn ghost" id="btnCsv" type="button">Unduh CSV</button>
+        <button class="btn ghost" id="btnToMenu" type="button">Menu</button>
+        <button class="btn primary big" id="btnAgain" type="button">Main lagi</button>
+      </div>
+    </section>
+
+    <div class="loading" id="loading">
+      <div class="loading-ring" aria-hidden="true"></div>
+      <p>Menyiapkan sungai…</p>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastAct" hidden></button></div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

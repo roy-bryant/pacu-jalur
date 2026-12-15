@@ -1,0 +1,22 @@
+{
+  "name": "pacu-perahu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:blogger": "vite build --mode single && node scripts/pack-blogger.mjs",
+    "preview": "vite preview"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
