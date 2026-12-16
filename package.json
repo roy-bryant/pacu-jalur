@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "build:blogger": "vite build --mode single && node scripts/pack-blogger.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lisensi": "node scripts/lisensi.mjs"
   },
   "engines": {
     "node": ">=20.11"

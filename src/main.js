@@ -8,6 +8,7 @@ import { getPacks, prepareQuestions } from './game/questions.js';
 import { Editor } from './ui/editor.js';
 import { recapPdf } from './export/pdf.js';
 import { recapXlsx } from './export/xlsx.js';
+import * as pro from './pro/license.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -19,6 +20,7 @@ let settings = { ...defaults };
 try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(LS_SET) || '{}') }; } catch { /* abaikan */ }
 settings.identity = { ...defaults.identity, ...(settings.identity || {}) };
 if (settings.pack === 'saya') settings.pack = 'u:saya'; // paket lama "Soal Saya"
+const savedPack = settings.pack; // dipulihkan setelah lisensi Pro terbaca
 const saveSettings = () => { try { localStorage.setItem(LS_SET, JSON.stringify(settings)); } catch { /* abaikan */ } };
 
 function guessQuality() {
@@ -114,7 +116,11 @@ function renderCount() {
     b.setAttribute('role', 'radio');
     b.setAttribute('aria-checked', String(settings.count === n));
     b.textContent = n;
+    const locked = !pro.isPro() && n > pro.FREE_MAX_PLAYERS;
+    b.classList.toggle('pro-lock', locked);
+    if (locked) b.setAttribute('aria-label', `${n} pemain, khusus Pro`);
     b.addEventListener('click', () => {
+      if (!pro.isPro() && n > pro.FREE_MAX_PLAYERS) { openPro(`Versi gratis untuk 1–${pro.FREE_MAX_PLAYERS} pemain. Balapan 3–4 pemain ada di Pro.`); return; }
       settings.count = n;
       saveSettings();
       renderCount();
@@ -140,21 +146,28 @@ function renderNames() {
   });
 }
 
+// Versi gratis: soal hasil impor hanya untuk satu balapan, tidak pernah disimpan.
+const TEMP_KEY = 'tmp';
+let tempPack = null; // { name, list, used }
+const packAllowed = (key) => pro.isPro() || key === TEMP_KEY || pro.FREE_PACKS.includes(key);
 let packs = getPacks();
 function renderPacks() {
   packs = getPacks();
+  if (tempPack) packs = { [TEMP_KEY]: tempPack, ...packs };
   selPack.innerHTML = '';
   Object.entries(packs).forEach(([key, p]) => {
     const o = document.createElement('option');
     o.value = key;
-    o.textContent = `${p.name} · ${p.list.length} soal`;
+    const locked = !packAllowed(key);
+    o.disabled = locked;
+    o.textContent = `${p.name} · ${p.list.length} soal${locked ? ' · Pro' : ''}`;
     selPack.appendChild(o);
   });
-  if (!packs[settings.pack]) settings.pack = 'campuran';
-  if (!packs[settings.pack].list.length) settings.pack = 'campuran';
+  if (!packs[settings.pack] || !packAllowed(settings.pack) || !packs[settings.pack].list.length) settings.pack = 'campuran';
   selPack.value = settings.pack;
+  $('#btnEditor').textContent = pro.isPro() ? 'Kelola soal' : 'Impor soal';
 }
-selPack.addEventListener('change', () => { settings.pack = selPack.value; saveSettings(); });
+selPack.addEventListener('change', () => { settings.pack = selPack.value; if (selPack.value !== TEMP_KEY) saveSettings(); });
 selLength.value = String(settings.length);
 selLength.addEventListener('change', () => { settings.length = Number(selLength.value); saveSettings(); rebuildWorld(); });
 selQuality.value = settings.quality;
@@ -192,8 +205,11 @@ function startRace() {
   sound.unlock();
   applySound();
   sound.startCrowd();
+  if (!packAllowed(settings.pack)) { openPro('Paket soal ini khusus Pro.'); return; }
   const questions = prepareQuestions(packs[settings.pack].list);
-  if (questions.length < 4) { toast('Paket ini belum cukup soal (minimal 4). Tambahkan lewat Kelola soal.'); return; }
+  if (questions.length < 4) { toast(`Paket ini belum cukup soal (minimal 4). Tambahkan lewat ${pro.isPro() ? 'Kelola soal' : 'Impor soal'}.`); return; }
+  if (!pro.isPro() && settings.count > pro.FREE_MAX_PLAYERS) { settings.count = pro.FREE_MAX_PLAYERS; renderCount(); renderNames(); }
+  if (settings.pack === TEMP_KEY) tempPack.used = true;
 
   const styles = laneSetup();
   rebuildWorld(true);
@@ -373,6 +389,9 @@ function showPodium() {
   $('#recapBody').innerHTML = recapRows.map((r) => `
     <tr><td>${r.pos}</td><td><span class="chip" style="--c:${r.color};display:inline-grid;width:24px;height:24px;font-size:12px;vertical-align:middle;margin-right:8px">${r.symbol}</span>${escHtml(r.name)}</td>
     <td>${r.time}</td><td>${r.ghost ? '–' : r.correct}</td><td>${r.ghost ? '–' : r.wrong}</td><td>${r.ghost ? '–' : r.acc}</td><td>${r.ghost ? '–' : r.combo}</td><td>${r.ghost ? '–' : r.points}</td></tr>`).join('');
+  const mark = $('#proMark');
+  mark.hidden = !pro.isPro();
+  mark.textContent = pro.isPro() ? `Pacu Perahu Pro · Lisensi: ${pro.holderText()}` : '';
   const podium = $('#podium');
   podium.classList.remove('done');
   podium.hidden = false;
@@ -419,26 +438,34 @@ const identityEl = $('#identity');
 const idFields = { guru: $('#idGuru'), sekolah: $('#idSekolah'), kelas: $('#idKelas'), mapel: $('#idMapel') };
 let pendingExport = null;
 
-const identityComplete = () => Object.values(settings.identity).every((v) => v.trim());
+// Identitas yang dipakai rekap: kolom yang dikunci lisensi Pro menimpa isian guru.
+const identity = () => ({ ...settings.identity, ...pro.lockedIdentity() });
+const identityComplete = () => Object.values(identity()).every((v) => String(v).trim());
 function renderIdentity() {
-  const id = settings.identity;
+  const id = identity();
   const parts = [id.kelas, id.mapel, id.sekolah].filter((v) => v.trim());
   $('#identitySum').textContent = parts.length ? parts.join(' · ') : 'Belum diisi';
   $('#btnIdentity').classList.toggle('empty', !parts.length);
 }
 function openIdentity(exportKind = null) {
   pendingExport = exportKind;
-  Object.entries(idFields).forEach(([k, el]) => { el.value = settings.identity[k]; });
+  const locked = pro.lockedIdentity();
+  Object.entries(idFields).forEach(([k, el]) => {
+    el.value = locked[k] ?? settings.identity[k];
+    el.readOnly = k in locked;
+    el.title = k in locked ? 'Sesuai lisensi Pro, tidak bisa diubah' : '';
+  });
+  $('#idLockNote').hidden = !Object.keys(locked).length;
   $('#btnIdentitySave').textContent = exportKind ? `Simpan & unduh ${exportKind === 'pdf' ? 'PDF' : 'Excel'}` : 'Simpan';
   $('#btnIdentitySkip').hidden = !exportKind;
   identityEl.hidden = false;
-  const empty = Object.values(idFields).find((el) => !el.value.trim());
+  const empty = Object.values(idFields).find((el) => !el.readOnly && !el.value.trim());
   (empty || idFields.guru).focus();
 }
 function closeIdentity() { identityEl.hidden = true; pendingExport = null; }
 $('#identityForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  Object.entries(idFields).forEach(([k, el]) => { settings.identity[k] = el.value.trim(); });
+  Object.entries(idFields).forEach(([k, el]) => { if (!el.readOnly) settings.identity[k] = el.value.trim(); });
   saveSettings();
   renderIdentity();
   const kind = pendingExport;
@@ -455,11 +482,12 @@ function downloadRecap(kind) {
   const rows = recapRows.filter((r) => !r.ghost);
   const d = new Date();
   const info = {
-    ...settings.identity,
+    ...identity(),
     tanggal: d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }),
     paket: raceInfo.paket,
     lintasan: raceInfo.lintasan,
     jumlahSoal: rows.reduce((n, r) => n + r.correct + r.wrong, 0),
+    lisensi: pro.holderText(),
   };
   const bytes = kind === 'pdf' ? recapPdf(info, rows) : recapXlsx(info, rows);
   const type = kind === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -474,7 +502,10 @@ function downloadRecap(kind) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast(kind === 'pdf' ? 'Rekap PDF diunduh' : 'Rekap Excel diunduh');
 }
-const exportRecap = (kind) => (identityComplete() ? downloadRecap(kind) : openIdentity(kind));
+const exportRecap = (kind) => {
+  if (!pro.isPro()) { openPro('Rekap PDF dan Excel ada di Pro. Di versi gratis, pakai Salin rekap lalu tempel di Excel atau Google Sheets.'); return; }
+  if (identityComplete()) downloadRecap(kind); else openIdentity(kind);
+};
 $('#btnPdf').addEventListener('click', () => exportRecap('pdf'));
 $('#btnXlsx').addEventListener('click', () => exportRecap('xlsx'));
 $('#btnAgain').addEventListener('click', startRace);
@@ -495,6 +526,12 @@ function toMenu(rebuild = true) {
   endTimer.hidden = true;
   countdownEl.hidden = true;
   $('#menu').hidden = false;
+  if (tempPack?.used) {
+    tempPack = null;
+    settings.pack = 'campuran';
+    renderPacks();
+    toast('Soal impor sudah dipakai dan dihapus. Simpan soal dengan Pro.', 'Lihat Pro', () => openPro());
+  }
   if (rebuild !== false) rebuildWorld(true);
   world.setShot('menu');
   setPhase('menu');
@@ -595,7 +632,10 @@ function renderMusic() {
   });
 }
 document.querySelectorAll('.music-row').forEach((row) => {
-  row.querySelector('.music-pick').addEventListener('click', () => { musicSlot = row.dataset.slot; musicFile.value = ''; musicFile.click(); });
+  row.querySelector('.music-pick').addEventListener('click', () => {
+    if (!pro.isPro()) { openPro('Lagu latar dari perangkat ada di Pro.'); return; }
+    musicSlot = row.dataset.slot; musicFile.value = ''; musicFile.click();
+  });
   row.querySelector('.music-clear').addEventListener('click', async () => { await music.clearTrack(row.dataset.slot); music.retry(); renderMusic(); });
 });
 musicFile.addEventListener('change', async () => {
@@ -624,9 +664,95 @@ $('#btnSettingsDone').addEventListener('click', () => { settingsEl.hidden = true
 settingsEl.addEventListener('pointerdown', (e) => { if (e.target === settingsEl) settingsEl.hidden = true; });
 renderStyle();
 
+/* ---------------- Pacu Perahu Pro ---------------- */
+const proEl = $('#pro');
+const proMsg = $('#proMsg');
+function renderPro() {
+  const on = pro.isPro();
+  const chip = $('#btnPro');
+  chip.classList.toggle('on', on);
+  $('#proSum').textContent = on ? `Aktif · ${pro.holderText()}` : 'Versi gratis · buka semua fitur';
+  $('#proFree').hidden = on;
+  $('#proOn').hidden = !on;
+  $('#proHolder').textContent = pro.holderText();
+  $('#proKind').textContent = pro.isSchool() ? 'Lisensi sekolah atas nama' : 'Lisensi guru atas nama';
+  $('#proOnNote').textContent = pro.isSchool()
+    ? 'Semua fitur Pro terbuka di perangkat ini. Nama sekolah tercetak di setiap rekap. Isi nama guru sendiri di Identitas rekap.'
+    : 'Semua fitur Pro terbuka di perangkat ini. Nama guru dan sekolah tercetak di setiap rekap.';
+  [['#btnBuyGuru', pro.BUY_GURU], ['#btnBuySekolah', pro.BUY_SEKOLAH]].forEach(([sel, url]) => {
+    $(sel).hidden = !url;
+    if (url) $(sel).href = url;
+  });
+  document.querySelectorAll('.music-pick').forEach((b) => b.classList.toggle('pro-lock', !on));
+  $('#btnPdf').classList.toggle('pro-lock', !on);
+  $('#btnXlsx').classList.toggle('pro-lock', !on);
+}
+function openPro(reason = '') {
+  const r = $('#proReason');
+  r.hidden = !reason;
+  r.textContent = reason;
+  proMsg.textContent = '';
+  proMsg.className = 'pro-msg';
+  settingsEl.hidden = true;
+  renderPro();
+  proEl.hidden = false;
+}
+const closePro = () => { proEl.hidden = true; };
+$('#btnPro').addEventListener('click', () => openPro());
+$('#btnProClose').addEventListener('click', closePro);
+proEl.addEventListener('pointerdown', (e) => { if (e.target === proEl) closePro(); });
+$('#proForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#btnProActivate');
+  btn.disabled = true;
+  try {
+    const lic = await pro.activate($('#proCode').value);
+    $('#proCode').value = '';
+    toast(`Pro aktif atas nama ${lic.n}`);
+  } catch (err) {
+    proMsg.textContent = err.message;
+  }
+  btn.disabled = false;
+});
+$('#btnProOff').addEventListener('click', () => {
+  pro.deactivate();
+  toast('Lisensi dilepas dari perangkat ini');
+});
+function clampFree() {
+  if (!pro.isPro() && settings.count > pro.FREE_MAX_PLAYERS) { settings.count = pro.FREE_MAX_PLAYERS; saveSettings(); rebuildWorld(); }
+}
+pro.onChange(() => {
+  clampFree();
+  if (pro.isPro() && settings.pack === 'campuran' && getPacks()[savedPack]) settings.pack = savedPack;
+  renderCount();
+  renderNames();
+  renderPacks();
+  renderPro();
+  renderIdentity();
+  music.retry();
+});
+renderPro();
+pro.init().then((res) => {
+  clampFree();
+  renderCount();
+  renderNames();
+  if (res.via === 'link') toast(`Pro aktif atas nama ${pro.license().n}`);
+  else if (res.error) openPro(res.error);
+});
+
 /* ---------------- kelola soal ---------------- */
 const editor = new Editor($('#editor'), {
   toast,
+  isPro: pro.isPro,
+  onPro: (reason) => openPro(reason),
+  onTemp: (list) => {
+    tempPack = { name: 'Soal impor (sekali pakai)', list, used: false };
+    renderPacks();
+    settings.pack = TEMP_KEY;
+    selPack.value = TEMP_KEY;
+    const n = prepareQuestions(list).length;
+    toast(n >= 4 ? `${n} soal siap untuk balapan berikutnya` : 'Soal kurang dari 4. Tambahkan soal lalu impor lagi.');
+  },
   onChange: (key) => {
     renderPacks();
     if (key && packs[key] && packs[key].list.length >= 4) {
@@ -795,7 +921,7 @@ function frame(now) {
   world.update(paused ? 0 : dt, racers, { viewTop });
 
   placeTags();
-  music.play(phase === 'gate' ? null : ['intro', 'race', 'ending', 'champion'].includes(phase) ? 'race' : 'menu');
+  music.play(phase === 'gate' || !pro.isPro() ? null : ['intro', 'race', 'ending', 'champion'].includes(phase) ? 'race' : 'menu');
 
   if (first) { first = false; $('#loading').classList.add('done'); }
 

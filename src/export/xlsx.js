@@ -148,7 +148,7 @@ export function recapXlsx(info, rows) {
     row(n, [cell(0, n, r.pos, s), cell(1, n, r.name, s), cell(2, n, r.time, s), cell(3, n, r.correct, s), cell(4, n, r.wrong, s), cell(5, n, acc, s), cell(6, n, r.combo, s), cell(7, n, r.points, s)], 20);
   });
   const noteR = hr + rows.length + 2;
-  row(noteR, [cell(0, noteR, 'Akurasi = jawaban benar dibagi seluruh jawaban. Dibuat dengan Pacu Perahu.', 7)]);
+  row(noteR, [cell(0, noteR, `Akurasi = jawaban benar dibagi seluruh jawaban. Dibuat dengan Pacu Perahu${info.lisensi ? ` Pro · Lisensi: ${info.lisensi}` : ''}.`, 7)]);
   merges.push(`A${noteR}:H${noteR}`);
 
   const widths = [6, 28, 14, 9, 9, 13, 15, 10];

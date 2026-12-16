@@ -155,6 +155,61 @@ BS | Pacu Jalur berasal dari Kuantan Singingi | B
 IS | 125 + 75 = ... | 200
 ```
 
+## Versi gratis dan Pro
+
+| Fitur | Gratis | Pro |
+| --- | --- | --- |
+| Pemain | 1–2 | 1–4 |
+| Paket soal | 4 paket bawaan (Campuran, Budaya, Matematika 4–6, TKA) | Semua paket, termasuk paket bawaan yang ditambahkan nanti |
+| Impor JSON atau teks | Hanya untuk satu balapan, hilang saat kembali ke menu | Tersimpan sebagai Paket saya |
+| Buat dan ubah soal | Tidak ada | Ada |
+| Rekap PDF dan Excel | Tidak ada (Salin rekap tetap ada) | Ada, dengan nama pemegang lisensi di kaki rekap |
+| Lagu latar dari perangkat | Tidak ada | Ada |
+
+Paket bawaan yang gratis diatur di `FREE_PACKS` pada `src/pro/license.js`. Paket bawaan baru yang tidak dicantumkan di sana otomatis khusus Pro. Link checkout lynk.id diisi di `BUY_GURU` dan `BUY_SEKOLAH` pada berkas yang sama. Jika kosong, tombolnya tidak tampil.
+
+Guru membuka Pro dengan dua cara: membuka link aktivasi dari admin, atau menempel kode di tombol **Pro** di menu. Lisensi tersimpan di peramban perangkat itu. Di perangkat lain, buka link yang sama sekali lagi.
+
+### Dua jenis lisensi
+
+| | Guru mandiri | Akun sekolah |
+| --- | --- | --- |
+| Isi kode | Nama guru dan sekolah | Nama sekolah |
+| Terkunci di Identitas rekap | Guru dan Sekolah | Sekolah |
+| Link dibagikan ke | Tidak dibagikan. Dibuka sendiri di setiap perangkat guru | Grup guru di sekolah itu |
+
+Nama pemegang lisensi tercetak di kepala dan kaki rekap PDF dan Excel, serta di layar hasil. Kode yang dibagikan ke guru atau sekolah lain tetap mencetak nama pemiliknya.
+
+Harga awal (diatur di lynk.id, tidak di kode game): Guru mandiri Rp19.000, Akun sekolah Rp199.000.
+
+### Membuat kode lisensi (khusus admin)
+
+Kunci rahasia ada di `.lisensi/kunci-rahasia.pem`. Folder ini tidak ikut Git dan tidak ikut situs. Simpan cadangannya di tempat aman. Jika hilang, kode baru tidak bisa dibuat dengan kunci yang sama, dan kunci baru membuat semua kode lama tidak berlaku.
+
+1. Ketuk dua kali `buat-lisensi.bat` di folder `pacu-perahu`.
+2. Ketik `1` untuk guru mandiri atau `2` untuk akun sekolah.
+3. Ketik nama guru (khusus guru mandiri) dan nama sekolah.
+4. Isi catatan, misalnya nomor WhatsApp atau nomor pesanan lynk.id. Boleh kosong.
+5. Pesan berisi link aktivasi langsung tersalin. Tempel dengan Ctrl+V di WhatsApp pembeli.
+
+Setiap kode dicatat di `.lisensi/daftar-lisensi.csv`.
+
+Cara lewat perintah, bila perlu:
+
+```powershell
+npm run lisensi -- buat --nama "Bu Rina" --sekolah "SDN 1 Taluk"
+```
+
+```powershell
+npm run lisensi -- buat --sekolah "SDN 1 Taluk" --jenis sekolah
+```
+
+```powershell
+npm run lisensi -- cek PP1.xxxx.yyyy
+```
+
+Batasan: pemeriksaan kode berjalan di peramban. Kode tidak bisa dipalsukan tanpa kunci rahasia. Namun orang yang paham pemrograman tetap bisa mengubah kode game untuk melewati pemeriksaan. Nama pemegang lisensi di rekap membuat guru enggan membagikan kodenya.
+
 ## Grafis
 
 Pilihan **Otomatis** memilih mode Sedang. Pada perangkat lemah, misalnya papan interaktif lama, game turun sendiri ke mode Ringan jika gambar tersendat. Guru juga bisa memilih Tinggi, Sedang, atau Ringan secara manual lewat tombol ⚙. Gaya Cat air otomatis dimatikan di mode Ringan, dan bisa diatur di tempat yang sama.

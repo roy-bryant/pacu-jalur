@@ -53,10 +53,13 @@ function download(name, text, type) {
 }
 
 export class Editor {
-  constructor(root, { onChange, toast }) {
+  constructor(root, { onChange, toast, isPro = () => true, onTemp = () => {}, onPro = () => {} }) {
     this.root = root;
     this.onChange = onChange;
     this.toast = toast;
+    this.isPro = isPro;
+    this.onTemp = onTemp;
+    this.onPro = onPro;
     this.builtins = builtinPacks();
     this.lib = [];
     this.current = null; // { id, builtin }
@@ -84,6 +87,8 @@ export class Editor {
           <div class="ed-list" id="edBuiltin"></div>
         </aside>
         <section class="ed-main">
+          <p class="ed-free-note">Versi gratis: soal impor hanya dipakai untuk satu balapan dan tidak disimpan.
+            <button class="btn primary small" type="button" data-act="go-pro">Simpan dan ubah soal dengan Pro</button></p>
           <div class="ed-pack-head">
             <label class="ed-name-wrap">
               <span class="sr-only">Nama paket</span>
@@ -185,6 +190,12 @@ export class Editor {
 
   /* ---------- buka / tutup ---------- */
   open(packKey) {
+    const free = !this.isPro();
+    this.root.querySelector('.editor').classList.toggle('free', free);
+    this.$('#edTitle').textContent = free ? 'Impor soal' : 'Kelola soal';
+    this.$('#btnImportNew').textContent = free ? 'Pakai untuk balapan' : 'Jadikan paket baru';
+    this.$('#btnImportNew').classList.toggle('primary', free);
+    this.$('#btnImportNew').classList.toggle('ghost', !free);
     this.lib = loadLibrary();
     let sel = null;
     if (packKey && packKey.startsWith('u:')) sel = { id: packKey.slice(2), builtin: false };
@@ -193,7 +204,7 @@ export class Editor {
       sel = this.lib.length ? { id: this.lib[0].id, builtin: false } : { id: this.builtins[0].id, builtin: true };
     }
     this.current = sel;
-    this.setTab('soal');
+    this.setTab(free ? 'impor' : 'soal');
     this.renderAll();
     this.root.hidden = false;
     this.$('#edSaved').textContent = '';
@@ -495,8 +506,17 @@ export class Editor {
           p.list.push(...this.parsed);
           this.afterImport(this.parsed.length);
           break;
+        case 'go-pro': this.onPro('Simpan paket soal dan ubah soal satu per satu dengan Pro.'); break;
         case 'import-new':
           if (!this.parsed?.length) break;
+          if (!this.isPro()) {
+            const list = [...this.parsed];
+            this.$('#edPaste').value = '';
+            this.renderPreview();
+            this.root.hidden = true;
+            this.onTemp(list);
+            break;
+          }
           this.flush();
           this.newPack('Paket impor', [...this.parsed]);
           this.afterImport(this.parsed.length);

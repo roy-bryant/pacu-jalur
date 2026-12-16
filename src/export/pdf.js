@@ -170,6 +170,6 @@ export function recapPdf(info, rows) {
   p.line(sx, y + 78, R, y + 78, ink, 0.6);
   p.text(sx, y + 92, info.guru || '', { size: 10, bold: true, max: 170 });
 
-  p.text(L, H - 30, 'Dibuat dengan Pacu Perahu', { size: 8, color: soft });
+  p.text(L, H - 30, info.lisensi ? `Dibuat dengan Pacu Perahu Pro · Lisensi: ${info.lisensi}` : 'Dibuat dengan Pacu Perahu', { size: 8, color: soft, max: R - L });
   return assemble(p.ops.join('\n'));
 }

@@ -97,6 +97,10 @@
           <span class="identity-label">Identitas rekap</span>
           <span class="identity-sum" id="identitySum">Belum diisi</span>
         </button>
+        <button class="pro-chip" id="btnPro" type="button">
+          <span class="pro-badge">Pro</span>
+          <span class="pro-sum" id="proSum">Versi gratis · buka semua fitur</span>
+        </button>
       </div>
     </section>
 
@@ -183,7 +187,7 @@
         <h2 id="howTitle" class="brush">Cara bermain</h2>
         <ol class="howto-steps">
           <li><b>Pilih pemain.</b> 1 sampai 4 siswa, satu panel per siswa di bawah layar. Main sendiri? Kamu melawan Perahu Bayangan.</li>
-          <li><b>Pilih paket soal,</b> lalu tekan <b>Mulai balapan</b>. Soal sendiri bisa dibuat di <b>Kelola soal</b>.</li>
+          <li><b>Pilih paket soal,</b> lalu tekan <b>Mulai balapan</b>. Soal sendiri bisa diimpor di <b>Kelola soal</b>.</li>
           <li><b>Jawab benar, perahu melesat.</b> Jawaban benar beruntun membuat combo dan poin lebih besar. Menjawab cepat (di bawah 4 detik) dapat bonus.</li>
           <li><b>Jawab salah, perahu oleng</b> sebentar dan combo kembali ke nol. Baca soal dengan teliti.</li>
           <li><b>Perahu pertama di garis finis menang.</b> Setelah juara pertama finis, yang lain punya 20 detik untuk menyusul.</li>
@@ -198,6 +202,7 @@
       <form class="sheet paper identity-sheet" id="identityForm" role="dialog" aria-modal="true" aria-labelledby="idTitle">
         <h2 id="idTitle" class="brush">Identitas rekap</h2>
         <p class="sheet-note">Muncul di kepala rekap PDF dan Excel. Tersimpan di perangkat ini.</p>
+        <p class="sheet-note id-lock" id="idLockNote" hidden>Kolom abu-abu terisi sesuai lisensi Pro dan tidak bisa diubah.</p>
         <label class="field"><span class="field-label">Guru</span><input type="text" id="idGuru" maxlength="60" autocomplete="name" placeholder="Nama guru" /></label>
         <label class="field"><span class="field-label">Sekolah</span><input type="text" id="idSekolah" maxlength="70" placeholder="Nama sekolah" /></label>
         <div class="id-row">
@@ -207,6 +212,43 @@
         <button class="btn primary" id="btnIdentitySave" type="submit">Simpan</button>
         <button class="btn ghost" id="btnIdentitySkip" type="button" hidden>Unduh tanpa melengkapi</button>
       </form>
+    </div>
+
+    <!-- Pacu Perahu Pro -->
+    <div class="sheet-backdrop" id="pro" hidden>
+      <div class="sheet paper pro-sheet" role="dialog" aria-modal="true" aria-labelledby="proTitle">
+        <h2 id="proTitle" class="brush">Pacu Perahu Pro</h2>
+        <p class="pro-reason" id="proReason" hidden></p>
+        <div class="pro-free" id="proFree">
+          <table class="pro-table">
+            <thead><tr><th></th><th>Gratis</th><th>Pro</th></tr></thead>
+            <tbody>
+              <tr><td>Pemain</td><td>1–2</td><td>1–4</td></tr>
+              <tr><td>Paket soal</td><td>Paket bawaan</td><td>Semua paket, termasuk paket baru</td></tr>
+              <tr><td>Impor JSON</td><td>Satu balapan, lalu hilang</td><td>Tersimpan</td></tr>
+              <tr><td>Buat dan ubah soal</td><td>–</td><td>Ya</td></tr>
+              <tr><td>Rekap PDF dan Excel</td><td>–</td><td>Ya</td></tr>
+              <tr><td>Lagu latar</td><td>–</td><td>Ya</td></tr>
+            </tbody>
+          </table>
+          <div class="pro-buy">
+            <a class="btn primary" id="btnBuyGuru" href="#" target="_blank" rel="noopener" hidden>Beli untuk 1 guru</a>
+            <a class="btn ghost" id="btnBuySekolah" href="#" target="_blank" rel="noopener" hidden>Beli untuk 1 sekolah</a>
+          </div>
+          <form id="proForm" class="pro-form">
+            <label class="field"><span class="field-label">Sudah punya kode?</span>
+              <textarea id="proCode" rows="3" spellcheck="false" placeholder="Tempel kode atau link aktivasi dari admin" aria-label="Kode lisensi"></textarea></label>
+            <p class="pro-msg" id="proMsg" role="status"></p>
+            <button class="btn primary" type="submit" id="btnProActivate">Aktifkan</button>
+          </form>
+        </div>
+        <div class="pro-on" id="proOn" hidden>
+          <p class="pro-holder"><span id="proKind">Lisensi atas nama</span><br><b id="proHolder"></b></p>
+          <p class="sheet-note" id="proOnNote"></p>
+          <button class="btn ghost small danger" type="button" id="btnProOff">Lepas lisensi dari perangkat ini</button>
+        </div>
+        <button class="btn ghost" id="btnProClose" type="button">Tutup</button>
+      </div>
     </div>
 
     <!-- Pengumuman juara -->
@@ -246,6 +288,7 @@
     <section class="screen podium" id="podium" hidden aria-labelledby="podiumTitle">
       <h2 id="podiumTitle" class="brush">Para juara</h2>
       <div class="podium-cards" id="podiumCards"></div>
+      <p class="pro-mark" id="proMark" hidden></p>
       <div class="table-wrap paper">
         <table class="recap">
           <thead><tr><th>#</th><th>Pemain</th><th>Waktu</th><th>Benar</th><th>Salah</th><th>Akurasi</th><th>Combo</th><th>Poin</th></tr></thead>
