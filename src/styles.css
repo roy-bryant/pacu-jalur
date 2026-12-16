@@ -221,6 +221,9 @@ input[type=text] { -webkit-user-select: text; user-select: text; }
 .id-lock { margin-top: -10px; font-size: 13px; }
 .pro-mark { margin: 0; padding: 4px 12px; border-radius: 8px; background: rgba(253, 249, 240, .82); font-size: 13px; font-weight: 700; color: var(--ink-soft); justify-self: center; }
 .editor.free .ed-side, .editor.free .ed-pack-head, .editor.free .ed-ro, .editor.free .tabs, .editor.free #btnImportHere { display: none; }
+/* tanpa panel kiri: isi impor memakai seluruh lebar, dan panel impor menjadi baris yang bisa digulir */
+.editor.free .ed-body { grid-template-columns: minmax(0, 1fr); }
+.editor.free .ed-main { grid-template-rows: auto minmax(0, 1fr); }
 .ed-free-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: rgba(242, 179, 61, .25); font-weight: 700; }
 .editor:not(.free) .ed-free-note { display: none; }
 .id-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
