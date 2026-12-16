@@ -1,5 +1,5 @@
 // Cache-first untuk aset statis agar game tetap jalan offline setelah dibuka sekali.
-const CACHE = 'pacu-perahu-v1';
+const CACHE = 'pacu-perahu-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])).then(() => self.skipWaiting()));
