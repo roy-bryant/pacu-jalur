@@ -68,7 +68,7 @@ Catatan:
 4. Tekan tombol layar penuh di pojok kanan atas, lalu **Mulai balapan**.
 5. Setelah juara pertama finis, pemain lain diberi waktu 20 detik.
 6. Juara diumumkan dengan kembang api, konfeti, dan fanfare. Tombol **Lewati** langsung membuka layar hasil.
-7. Di layar hasil, pilih **Unduh PDF** atau **Unduh Excel** untuk rekap nilai, atau **Salin rekap** untuk ditempel ke Google Sheets.
+7. Di layar hasil, pilih **Unduh PDF** atau **Unduh Excel** untuk rekap nilai.
 
 ### Identitas rekap
 
@@ -147,7 +147,7 @@ IS | 125 + 75 = ... | 200
 | Paket soal | 4 paket bawaan (Campuran, Budaya, Matematika 4–6, TKA) | Semua paket, termasuk paket bawaan yang ditambahkan nanti |
 | Impor JSON atau teks | Hanya untuk satu balapan, hilang saat kembali ke menu | Tersimpan sebagai Paket saya |
 | Buat dan ubah soal | Tidak ada | Ada |
-| Rekap PDF dan Excel | Tidak ada (Salin rekap tetap ada) | Ada, dengan nama pemegang lisensi di kaki rekap |
+| Rekap PDF dan Excel | Tidak ada | Ada, dengan nama pemegang lisensi di kaki rekap |
 | Lagu latar dari perangkat | Tidak ada | Ada |
 | Minta soal khusus ke admin | Tidak ada | Ada, gratis |
 

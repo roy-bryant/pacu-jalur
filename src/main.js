@@ -412,28 +412,6 @@ function showPodium() {
 }
 let recapRows = [];
 
-function recapTable(sep) {
-  const head = ['Peringkat', 'Nama', 'Waktu', 'Benar', 'Salah', 'Akurasi', 'Combo terbaik', 'Poin'];
-  const rows = recapRows.filter((r) => !r.ghost).map((r) => [r.pos, r.name, r.time, r.correct, r.wrong, r.acc, r.combo, r.points]);
-  return [head, ...rows].map((row) => row.join(sep)).join('\n');
-}
-
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  }
-}
-
-$('#btnCopyRecap').addEventListener('click', async () => {
-  toast((await copyText(recapTable('\t'))) ? 'Rekap disalin. Tempel di Excel atau Google Sheets.' : 'Gagal menyalin rekap');
-});
-
 /* ---------------- identitas & ekspor rekap ---------------- */
 const identityEl = $('#identity');
 const idFields = { guru: $('#idGuru'), sekolah: $('#idSekolah'), kelas: $('#idKelas'), mapel: $('#idMapel') };
@@ -504,7 +482,7 @@ function downloadRecap(kind) {
   toast(kind === 'pdf' ? 'Rekap PDF diunduh' : 'Rekap Excel diunduh');
 }
 const exportRecap = (kind) => {
-  if (!pro.isPro()) { openPro('Rekap PDF dan Excel ada di Pro. Di versi gratis, pakai Salin rekap lalu tempel di Excel atau Google Sheets.'); return; }
+  if (!pro.isPro()) { openPro('Rekap PDF dan Excel ada di Pro.'); return; }
   if (identityComplete()) downloadRecap(kind); else openIdentity(kind);
 };
 $('#btnPdf').addEventListener('click', () => exportRecap('pdf'));
