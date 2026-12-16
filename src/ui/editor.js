@@ -531,7 +531,7 @@ export class Editor {
           navigator.clipboard?.writeText(text).then(() => { this.toast(`Pesan tersalin. Tempel di DM ${this.request.handle}.`); go(); }, () => { this.toast('Gagal menyalin pesan'); go(); });
           break;
         }
-        case 'go-pro': this.onPro('Simpan paket soal dan ubah soal satu per satu dengan Pro.'); break;
+        case 'go-pro': this.close(); this.onPro('Simpan paket soal dan ubah soal satu per satu dengan Pro.'); break;
         case 'import-new':
           if (!this.parsed?.length) break;
           if (!this.isPro()) {
