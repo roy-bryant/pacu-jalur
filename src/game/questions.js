@@ -169,6 +169,33 @@ export function saveLibrary(lib) {
   } catch { return false; }
 }
 
+/* ---------- paket dari folder paket/ ---------- */
+// Setiap file paket/gratis/*.json dan paket/pro/*.json menjadi satu paket bawaan.
+// Nama file menjadi nama paket. Dimuat oleh src/game/paket-folder.js dan diperiksa oleh scripts/cek-paket.mjs.
+export const FOLDER_MIN = 4;
+
+/** Membaca satu file paket. Hasil: { id, name, free, list, skipped } atau { error }. */
+export function packFromFile(path, raw) {
+  const m = String(path).replace(/\\/g, '/').match(/paket\/(gratis|pro)\/([^/]+)\.json$/i);
+  if (!m) return { error: 'File harus ada di folder paket/gratis atau paket/pro dan berakhiran .json.' };
+  const name = m[2].trim();
+  const slug = name.toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!slug) return { error: 'Nama file harus berisi huruf atau angka.' };
+  let all;
+  try { all = parseJson(raw); } catch (e) { return { error: `Format JSON salah: ${e.message}` }; }
+  const list = all.filter(isValidQ);
+  let total = 0;
+  try { total = JSON.parse(String(raw).slice(String(raw).indexOf('['), String(raw).lastIndexOf(']') + 1)).length; } catch { total = all.length; }
+  if (list.length < FOLDER_MIN) return { error: `Hanya ${list.length} soal yang terbaca. Minimal ${FOLDER_MIN} soal.` };
+  return { id: `f-${slug}`, name, free: m[1].toLowerCase() === 'gratis', list, skipped: total - list.length };
+}
+
+const extraPacks = [];
+/** Dipanggil sekali oleh paket-folder.js sebelum menu dibuat. */
+export function registerExtraPacks(list) {
+  list.forEach((p) => { if (!extraPacks.some((x) => x.id === p.id)) extraPacks.push(p); });
+}
+
 export function builtinPacks() {
   const budaya = parseTxt(BANK_BUDAYA);
   const mtk = parseTxt(BANK_MTK);
@@ -178,13 +205,14 @@ export function builtinPacks() {
     { id: 'budaya', name: 'Budaya Pacu Jalur', list: budaya },
     { id: 'mtk', name: 'Matematika SD Kelas 4–6', list: mtk },
     { id: 'tka', name: 'Latihan TKA Matematika SD Kelas 6', list: tka },
+    ...extraPacks.map((p) => ({ id: p.id, name: p.name, list: p.list, free: p.free })),
   ];
 }
 
 /** Semua paket untuk menu: bawaan memakai id biasa, paket guru memakai awalan "u:". */
 export function getPacks() {
   const packs = {};
-  builtinPacks().forEach((p) => { packs[p.id] = { name: p.name, list: p.list }; });
+  builtinPacks().forEach((p) => { packs[p.id] = { name: p.name, list: p.list, free: p.free }; });
   loadLibrary().forEach((p) => { packs[`u:${p.id}`] = { name: p.name, list: p.list.filter(isValidQ), user: true }; });
   return packs;
 }

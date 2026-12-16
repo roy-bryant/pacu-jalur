@@ -9,6 +9,9 @@ const LS_KEY = 'pacuPerahu.lisensi';
 /** Link checkout lynk.id. Kosong = tombolnya disembunyikan. */
 export const BUY_GURU = 'https://lynk.id/kelasbaru/klxoxnev0qo0/checkout';
 export const BUY_SEKOLAH = 'https://lynk.id/kelasbaru/r8kpkqe5red1/checkout';
+// Permintaan soal khusus (khusus Pro) dikirim lewat DM Instagram.
+export const REQUEST_HANDLE = '@kelasbaru.my.id';
+export const REQUEST_URL = 'https://ig.me/m/kelasbaru.my.id';
 
 /** Paket bawaan yang tetap gratis. Paket bawaan baru otomatis khusus Pro. */
 export const FREE_PACKS = ['campuran', 'budaya', 'mtk', 'tka'];

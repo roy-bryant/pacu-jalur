@@ -4,6 +4,7 @@ import { Race, createRacer, PLAYER_STYLE, GHOST_STYLE } from './game/race.js';
 import { Panel } from './game/panels.js';
 import * as sound from './game/audio.js';
 import * as music from './game/music.js';
+import './game/paket-folder.js';
 import { getPacks, prepareQuestions } from './game/questions.js';
 import { Editor } from './ui/editor.js';
 import { recapPdf } from './export/pdf.js';
@@ -149,8 +150,8 @@ function renderNames() {
 // Versi gratis: soal hasil impor hanya untuk satu balapan, tidak pernah disimpan.
 const TEMP_KEY = 'tmp';
 let tempPack = null; // { name, list, used }
-const packAllowed = (key) => pro.isPro() || key === TEMP_KEY || pro.FREE_PACKS.includes(key);
 let packs = getPacks();
+const packAllowed = (key) => pro.isPro() || key === TEMP_KEY || pro.FREE_PACKS.includes(key) || !!packs[key]?.free;
 function renderPacks() {
   packs = getPacks();
   if (tempPack) packs = { [TEMP_KEY]: tempPack, ...packs };
@@ -744,6 +745,8 @@ pro.init().then((res) => {
 const editor = new Editor($('#editor'), {
   toast,
   isPro: pro.isPro,
+  holder: pro.holderText,
+  request: { url: pro.REQUEST_URL, handle: pro.REQUEST_HANDLE },
   onPro: (reason) => openPro(reason),
   onTemp: (list) => {
     tempPack = { name: 'Soal impor (sekali pakai)', list, used: false };
@@ -939,7 +942,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 /* ---------------- offline ---------------- */
-if (!__SINGLE__ && 'serviceWorker' in navigator && location.protocol === 'https:') {
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 

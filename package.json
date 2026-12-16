@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:blogger": "vite build --mode single && node scripts/pack-blogger.mjs",
     "preview": "vite preview",
-    "lisensi": "node scripts/lisensi.mjs"
+    "lisensi": "node scripts/lisensi.mjs",
+    "cek-paket": "node scripts/cek-paket.mjs"
   },
   "engines": {
     "node": ">=20.11"
@@ -17,7 +17,6 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "vite": "^8.4.4",
-    "vite-plugin-singlefile": "^2.3.4"
+    "vite": "^8.4.4"
   }
 }

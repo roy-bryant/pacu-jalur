@@ -21,7 +21,6 @@ Buka alamat yang muncul, misalnya `http://localhost:5173`.
 | Perintah | Hasil |
 | --- | --- |
 | `npm run build` | Situs untuk Cloudflare Pages di folder `dist` |
-| `npm run build:blogger` | Potongan HTML untuk Blogger di `dist-blogger/pacu-perahu-blogger.html` |
 | `npm run preview` | Mencoba hasil `dist` di komputer |
 
 ## Pasang di Cloudflare Pages
@@ -29,7 +28,7 @@ Buka alamat yang muncul, misalnya `http://localhost:5173`.
 ### 1. Simpan proyek di GitHub
 
 1. Buat repositori baru di GitHub, misalnya `pacu-perahu`. Pilih Private atau Public.
-2. Unggah isi folder `pacu-perahu`. Folder `node_modules`, `dist`, `dist-single`, dan `dist-blogger` tidak ikut karena sudah tercantum di `.gitignore`.
+2. Unggah isi folder `pacu-perahu`. Folder `node_modules` dan `dist` tidak ikut karena sudah tercantum di `.gitignore`.
 
 ### 2. Buat proyek Pages
 
@@ -60,21 +59,6 @@ Catatan:
 - Jika penambahan record gagal karena kuota DNS penuh, hapus dulu record sisa Vercel yang sudah tidak dipakai di **DNS → Records** (yang mengarah ke IP `64.29.17.x` atau `216.198.79.x`). Setelah itu ulangi langkah 2.
 - Rocket Loader biarkan mati karena bisa mengganggu skrip game.
 - Setiap kali Anda mengunggah perubahan ke branch `main`, Cloudflare membangun ulang situs secara otomatis.
-
-## Pasang di Blogger
-
-Ada dua cara.
-
-**Cara A (disarankan): sematkan situs Cloudflare.** Postingan tetap ringan, dan pembaruan game langsung terbawa. Tempel kode ini di mode **Tampilan HTML**:
-
-```html
-<div style="position:relative;width:100%;aspect-ratio:16/9;min-height:420px">
-  <iframe src="https://perahu.kelasbaru.my.id/" title="Pacu Perahu" allow="fullscreen; autoplay" allowfullscreen
-    style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:14px"></iframe>
-</div>
-```
-
-**Cara B: game utuh di dalam postingan.** Jalankan `npm run build:blogger`. Buka `dist-blogger/pacu-perahu-blogger.html`, salin seluruh isinya (±260 KB), lalu tempel di mode **Tampilan HTML**. Cara ini tidak bergantung pada situs lain. Kekurangannya, setiap pembaruan game harus ditempel ulang.
 
 ## Cara bermain di kelas
 
@@ -165,8 +149,9 @@ IS | 125 + 75 = ... | 200
 | Buat dan ubah soal | Tidak ada | Ada |
 | Rekap PDF dan Excel | Tidak ada (Salin rekap tetap ada) | Ada, dengan nama pemegang lisensi di kaki rekap |
 | Lagu latar dari perangkat | Tidak ada | Ada |
+| Minta soal khusus ke admin | Tidak ada | Ada, gratis |
 
-Paket bawaan yang gratis diatur di `FREE_PACKS` pada `src/pro/license.js`. Paket bawaan baru yang tidak dicantumkan di sana otomatis khusus Pro. Link checkout lynk.id diisi di `BUY_GURU` dan `BUY_SEKOLAH` pada berkas yang sama. Jika kosong, tombolnya tidak tampil.
+Paket soal baru cukup diletakkan sebagai file JSON di `paket/gratis/` (semua pengguna) atau `paket/pro/` (khusus Pro). Kode tidak perlu diubah. Panduan lengkap, cara unggah lewat `unggah-paket.bat`, dan ketentuannya ada di [paket/README.md](paket/README.md). Empat paket lama di `src/game/questions.js` tetap gratis lewat `FREE_PACKS` pada `src/pro/license.js`. Link checkout lynk.id diisi di `BUY_GURU` dan `BUY_SEKOLAH` pada berkas yang sama. Jika kosong, tombolnya tidak tampil. Tombol **Kirim permintaan lewat Instagram** di tab Impor (khusus Pro) menyalin pesan berisi topik, jenjang, jumlah, kesulitan, dan nama pemegang lisensi, lalu membuka DM `REQUEST_URL`. Akun tujuannya diatur di `REQUEST_HANDLE` dan `REQUEST_URL`.
 
 Guru membuka Pro dengan dua cara: membuka link aktivasi dari admin, atau menempel kode di tombol **Pro** di menu. Lisensi tersimpan di peramban perangkat itu. Di perangkat lain, buka link yang sama sekali lagi.
 

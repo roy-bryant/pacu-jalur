@@ -53,10 +53,12 @@ function download(name, text, type) {
 }
 
 export class Editor {
-  constructor(root, { onChange, toast, isPro = () => true, onTemp = () => {}, onPro = () => {} }) {
+  constructor(root, { onChange, toast, isPro = () => true, holder = () => '', request = null, onTemp = () => {}, onPro = () => {} }) {
     this.root = root;
     this.onChange = onChange;
     this.toast = toast;
+    this.holder = holder;
+    this.request = request;
     this.isPro = isPro;
     this.onTemp = onTemp;
     this.onPro = onPro;
@@ -145,6 +147,12 @@ export class Editor {
                     </div>
                     <p class="hint">Contoh bisa dibuka dan diubah dengan Notepad, lalu dipilih kembali di sini.</p>
                   </div>
+                  <div class="step-box ed-request" id="edRequest" hidden>
+                    <h4>Minta ke admin</h4>
+                    <p class="hint">Butuh soal untuk materi tertentu? Admin membuatkannya gratis untuk pengguna Pro. Isi topik, jenjang, jumlah, dan kesulitan di kotak <b>Buat dengan AI</b>, lalu tekan tombol di bawah.</p>
+                    <button class="btn ghost small" type="button" data-act="request">Kirim permintaan lewat Instagram</button>
+                    <p class="hint">Pesan permintaan tersalin. Tempel di DM <span id="edReqHandle"></span>, tambahkan catatan, lalu kirim. Admin membalas dengan file JSON untuk dibuka di <b>Dari file</b>.</p>
+                  </div>
                 </div>
               </li>
               <li>
@@ -196,6 +204,8 @@ export class Editor {
     this.$('#btnImportNew').textContent = free ? 'Pakai untuk balapan' : 'Jadikan paket baru';
     this.$('#btnImportNew').classList.toggle('primary', free);
     this.$('#btnImportNew').classList.toggle('ghost', !free);
+    this.$('#edRequest').hidden = free || !this.request;
+    if (this.request) this.$('#edReqHandle').textContent = this.request.handle;
     this.lib = loadLibrary();
     let sel = null;
     if (packKey && packKey.startsWith('u:')) sel = { id: packKey.slice(2), builtin: false };
@@ -506,6 +516,21 @@ export class Editor {
           p.list.push(...this.parsed);
           this.afterImport(this.parsed.length);
           break;
+        case 'request': {
+          if (!this.request) break;
+          const text = [
+            'Halo admin Pacu Perahu, saya pengguna Pro' + (this.holder() ? ` (${this.holder()})` : '') + '. Mohon dibuatkan soal:',
+            `Topik: ${this.$('#aiTopic').value || '-'}`,
+            `Jenjang: ${this.$('#aiGrade').value}`,
+            `Jumlah: ${this.$('#aiCount').value} soal`,
+            `Kesulitan: ${this.$('#aiDiff').value}`,
+            'Jenis soal: pilihan ganda / benar-salah / isian',
+            'Catatan: ',
+          ].join('\n');
+          const go = () => window.open(this.request.url, '_blank', 'noopener');
+          navigator.clipboard?.writeText(text).then(() => { this.toast(`Pesan tersalin. Tempel di DM ${this.request.handle}.`); go(); }, () => { this.toast('Gagal menyalin pesan'); go(); });
+          break;
+        }
         case 'go-pro': this.onPro('Simpan paket soal dan ubah soal satu per satu dengan Pro.'); break;
         case 'import-new':
           if (!this.parsed?.length) break;
